@@ -21,13 +21,10 @@ The upstream Community Scripts installer determines the Immich release, dependen
 Open the **Shell** of the target Proxmox VE node (not an existing LXC container) in the PVE web interface, or connect to the node over SSH as root. Run:
 
 ```bash
-origin=https://raw.githubusercontent.com/Tooelite/immich-community-installer/main
-installer="$(curl -fsSL "$origin/ct/immich.sh")" &&
-  [ -n "$installer" ] &&
-  COMMUNITY_SCRIPTS_URL="$origin" bash -c "$installer"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/Tooelite/immich-community-installer/main/ct/immich.sh)"
 ```
 
-The existing Community Scripts setup interface provisions a native Immich LXC. The explicit `COMMUNITY_SCRIPTS_URL` is required to select the fork for the container-side installation and subsequent updates.
+The existing Community Scripts setup interface provisions a native Immich LXC. The installer selects this fork internally for the container-side installation and subsequent updates; no additional environment variables or arguments are required.
 
 ### Update an installed container
 
