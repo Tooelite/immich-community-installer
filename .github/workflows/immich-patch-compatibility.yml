@@ -1,0 +1,105 @@
+name: Immich patch compatibility
+
+on:
+  push:
+    branches:
+      - 'feat/immich-*'
+    paths:
+      - 'ct/immich.sh'
+      - 'install/immich-install.sh'
+      - 'patches/immich/**'
+      - 'tests/immich/**'
+      - '.github/workflows/immich-patch-compatibility.yml'
+  pull_request:
+    paths:
+      - 'ct/immich.sh'
+      - 'install/immich-install.sh'
+      - 'patches/immich/**'
+      - 'tests/immich/**'
+      - '.github/workflows/immich-patch-compatibility.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell syntax and gate
+        run: |
+          bash -n ct/immich.sh
+          bash -n install/immich-install.sh
+          for script in patches/immich/*.sh tests/immich/*.sh; do
+            bash -n "$script"
+          done
+          bash tests/immich/test-release-gate.sh
+
+  immich-compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve installer release and candidate
+        id: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          release="$(sed -nE 's/^RELEASE="(v[0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' ct/immich.sh)"
+          install_release="$(sed -nE 's/^RELEASE="(v[0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' install/immich-install.sh)"
+          [[ "$release" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$release" == "$install_release" ]]
+          candidate="patches/immich/patch-$release.sh"
+          [[ -f "$candidate" ]]
+          expected="$(sed -nE "s/^expected_ref='([0-9a-f]{40})'$/\1/p" "$candidate")"
+          [[ "$expected" =~ ^[0-9a-f]{40}$ ]]
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "candidate=$candidate" >> "$GITHUB_OUTPUT"
+          echo "expected=$expected" >> "$GITHUB_OUTPUT"
+          approval="patches/immich/approved-$release.sha256"
+          if [[ -f "$approval" ]]; then
+            [[ "$(cat "$approval")" == "$(sha256sum "$candidate" | cut -d' ' -f1)" ]]
+          fi
+      - name: Check out official Immich release
+        uses: actions/checkout@v4
+        with:
+          repository: immich-app/immich
+          ref: ${{ steps.target.outputs.release }}
+          path: upstream-immich
+          persist-credentials: false
+      - name: Validate source commit and apply candidate
+        env:
+          TARGET_RELEASE: ${{ steps.target.outputs.release }}
+          CANDIDATE: ${{ steps.target.outputs.candidate }}
+          EXPECTED: ${{ steps.target.outputs.expected }}
+        run: |
+          set -euo pipefail
+          [[ "$(git -C upstream-immich rev-parse HEAD)" == "$EXPECTED" ]]
+          bash "$CANDIDATE" "$TARGET_RELEASE" "$PWD/upstream-immich"
+          git -C upstream-immich diff --check
+          git -C upstream-immich diff --stat
+          git -C upstream-immich diff > "$RUNNER_TEMP/immich-candidate.diff"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: Set up pnpm
+        working-directory: upstream-immich
+        run: |
+          npm install --global corepack
+          corepack enable
+          pnpm --version
+      - name: Install dependencies and build shared packages
+        working-directory: upstream-immich
+        run: |
+          pnpm --filter @immich/sdk --filter @immich/plugin-sdk --filter immich install --frozen-lockfile
+          pnpm --filter @immich/sdk --filter @immich/plugin-sdk --filter immich build
+      - name: Run patched regression tests
+        working-directory: upstream-immich/server
+        run: pnpm run test --run src/services/library.service.spec.ts src/services/asset.service.spec.ts src/services/trash.service.spec.ts
+      - name: Upload candidate diff
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: immich-candidate-diff
+          path: ${{ runner.temp }}/immich-candidate.diff
+          if-no-files-found: ignore
