@@ -67,66 +67,44 @@ For unprivileged Immich LXC installations, nesting must be enabled for Redis use
 
 ## Optional SSHFS support
 
-**During installation, on the Proxmox VE (PVE) host:**
+### During installation (PVE host)
 
-1. **Enable SSHFS support for external libraries?** - No: skip SSHFS. Yes: preselect FUSE in the installation menu.
-2. **Configure SSHFS connection now? (No: prepare only)** - Choose Yes or No after the installation menu.
+1. **Enable SSHFS support for external libraries?** - Yes enables SSHFS support and preselects FUSE. Keep FUSE enabled in the container settings.
+2. **Configure SSHFS connection now? (No: prepare only)** - Select one of the following:
 
-Keep FUSE enabled. Otherwise SSHFS setup is skipped.
+| Choice | Result |
+| --- | --- |
+| Yes | Enter the SSH host, user, remote path and local mount path. Confirm the configuration. The installer sets up the read-only mount after creating the LXC. |
+| No | Install SSHFS dependencies only. No keys or mount are configured. |
 
-### Yes - configure now (PVE host, during installation)
+The default local mount path is `/mnt/immich-library`. Choose another directory directly under `/mnt` if needed.
 
-Enter the SSH storage hostname or IPv4 address, SSH username and absolute remote library path (no spaces).
+For **Configure now**, generate a dedicated key when prompted or provide a matching key pair without a passphrase on the PVE host before installation:
 
-Choose to generate a dedicated SSH key when prompted, or supply an existing matching key pair without a passphrase on the Proxmox host before starting the installer:
-
-- `/run/immich-sshfs/id_ed25519_immich` (private key, mode 600)
+- `/run/immich-sshfs/id_ed25519_immich` (mode 600)
 - `/run/immich-sshfs/id_ed25519_immich.pub`
 
-After creating the LXC, the installer copies the keys into it, offers to authorize the public key via `ssh-copy-id`, writes the read-only mount to `/etc/fstab` and attempts to mount it at `/mnt/immich-library`.
+The keys are copied into the new LXC. The temporary host copies remain until reboot or manual removal.
 
-If the mount fails, follow the authentication and mount commands below (the `/etc/fstab` entry already exists if the installer reached the mount attempt). The key copies on the Proxmox host remain under `/run/immich-sshfs` until reboot or manual removal.
+### Configure later (installed Immich LXC)
 
-### No - prepare only (PVE host, during installation)
-
-The installer installs `fuse3`, `sshfs` and `openssh-client`. No connection details, SSH keys or mount configuration are created.
-
-### Manual configuration (prepare only, after installation)
-
-Wait until the installer has finished and the Immich LXC exists. Open its console in Proxmox and log in as root. Run the following commands in the **Immich LXC, not on the PVE host**.
-
-Create the SSH and mount directories:
+After installation, enter the Immich LXC as root, not the PVE host. Run:
 
 ```bash
-install -d -m 700 /root/.ssh
-install -d -m 755 /mnt/immich-library
+update
 ```
 
-Only if neither SSH key file exists in the LXC, generate a key pair:
+Accept the Core update/settings prompt and choose **2) Configure SSHFS** in the **Immich actions** menu. This configures SSHFS without updating Immich. Normal unattended updates skip the menu.
 
-```bash
-ssh-keygen -t ed25519 -N '' -f /root/.ssh/id_ed25519_immich
-```
+The assistant uses the same connection and mount checks as Configure now. Existing keys are reused; conflicting or duplicate fstab entries are refused. The fstab is backed up before adding a new entry.
 
-Edit `/etc/fstab` **in the LXC**. Add this line, replacing `user`, `host` and `/remote/photos`:
+If the SSH server has not yet authorized the key, accept the optional `ssh-copy-id` prompt. Verify the remote host fingerprint before accepting it. If the automatic mount fails, correct SSH access and rerun the same configuration.
 
-```fstab
-user@host:/remote/photos /mnt/immich-library fuse.sshfs ro,_netdev,nofail,allow_other,IdentityFile=/root/.ssh/id_ed25519_immich,IdentitiesOnly=yes,BatchMode=yes,StrictHostKeyChecking=yes,ConnectTimeout=10 0 0
-```
+### After mounting
 
-### Authentication and mounting (LXC, after installation)
+The installer verifies that the mount is read-only and that the service user `immich` can list the mount directory. This does not verify every nested directory or file. Add the configured mount path as an external library in the Immich web interface.
 
-Only needed for manual configuration or if the automatic mount failed. Run as root inside the installed Immich LXC. Replace `user@host` with your storage account. Authorize the public key only if needed, and verify the server fingerprint before accepting its host key:
-
-```bash
-ssh-copy-id -i /root/.ssh/id_ed25519_immich.pub user@host
-sftp -o IdentitiesOnly=yes -i /root/.ssh/id_ed25519_immich user@host
-# Exit SFTP with bye, then:
-systemctl daemon-reload
-mount /mnt/immich-library
-```
-
-Once `mountpoint -q /mnt/immich-library` succeeds in the LXC, open the Immich web interface and add `/mnt/immich-library` as an external library in Immich. The mount is read-only; `allow_other` permits access by local users, including Immich. Use a dedicated remote SSH account with read access.
+Use a dedicated SSH account with read access on the storage server. The mount uses `allow_other` so local users, including the Immich service, can access it.
 
 ## Patches
 
