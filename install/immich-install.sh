@@ -8,12 +8,8 @@
 # The Community Scripts release pin remains the only target version.
 RELEASE="v3.4.2"
 readonly IMMICH_PATCH_TARGET="$RELEASE"
-export COMMUNITY_SCRIPTS_URL="${COMMUNITY_SCRIPTS_URL:-https://raw.githubusercontent.com/Tooelite/immich-community-installer/main}"
-# Never load the original installer or patches from another repository.
-if [[ ! "$COMMUNITY_SCRIPTS_URL" =~ ^https://raw\.githubusercontent\.com/Tooelite/immich-community-installer/[A-Za-z0-9._/-]+$ ]]; then
-  printf 'Immich: unsupported installer origin: %s\n' "$COMMUNITY_SCRIPTS_URL" >&2
-  exit 1
-fi
+# Set the existing Community Scripts source internally, before loading the engine.
+export COMMUNITY_SCRIPTS_URL="https://raw.githubusercontent.com/Tooelite/immich-community-installer/main"
 IMMICH_PATCH_GATE="$(curl -fsSL --retry 2 --connect-timeout 10 --max-time 60 "${COMMUNITY_SCRIPTS_URL%/}/patches/immich/release-gate.sh")" || exit 1
 [[ -n "$IMMICH_PATCH_GATE" ]] || { echo 'Immich patch gate is empty; refusing to continue.' >&2; exit 1; }
 IMMICH_PATCH_CONTENT="$(bash -c "$IMMICH_PATCH_GATE" -- "$IMMICH_PATCH_TARGET" "$COMMUNITY_SCRIPTS_URL")" || exit 1
