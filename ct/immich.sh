@@ -74,8 +74,6 @@ immich_sshfs_prepare() {
     msg_error "Use a matching SSH key pair without a passphrase (private key mode 600)"
     return 1
   fi
-  ENABLE_FUSE="yes"
-  export IMMICH_SSHFS=1
 }
 
 # Transfer the key only to the finished LXC, not through the install environment.
@@ -621,13 +619,21 @@ start
 # Settings loaded by the host menu can override var_appversion.
 immich_check_release "$RELEASE" || exit 1
 export IMMICH_SSHFS=0
+SSHFS_CONFIGURE=0
 # The core consumes ENABLE_FUSE when creating the LXC.
 if command -v pveversion >/dev/null 2>&1 && prompt_confirm "Enable SSHFS support for external libraries?" "n"; then
-  immich_sshfs_prepare || exit 1
+  ENABLE_FUSE="yes"
+  export IMMICH_SSHFS=1
+  if prompt_confirm "Configure SSHFS connection now? (No: prepare only)" "n"; then
+    immich_sshfs_prepare || exit 1
+    SSHFS_CONFIGURE=1
+  fi
 fi
 build_container
-if [[ "$IMMICH_SSHFS" == "1" ]]; then
+if [[ "$SSHFS_CONFIGURE" == "1" ]]; then
   immich_sshfs_finish || msg_warn "SSHFS setup incomplete; see the SSHFS section in the installer README"
+elif [[ "$IMMICH_SSHFS" == "1" ]]; then
+  msg_ok "SSHFS support ready; see the SSHFS section in the installer README to configure the connection"
 fi
 description
 

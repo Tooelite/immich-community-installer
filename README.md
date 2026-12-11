@@ -24,7 +24,14 @@ Use `update` inside the Immich container. Installation and updates check whether
 
 ## Optional SSHFS support
 
-Choose SSHFS support when installing on Proxmox to enable FUSE, install SSHFS and configure a read-only external library mount at `/mnt/immich-library`. The installer asks for the storage hostname (or IPv4 address), SSH username and absolute remote path without spaces.
+Choose whether to enable SSHFS support when installing on Proxmox. If enabled, FUSE is activated and `fuse3`, `sshfs` and `openssh-client` are installed.
+
+- **Prepare only:** Answer No to configuring the SSHFS connection now. No connection details or keys are required, and no mount is configured.
+- **Configure now:** Answer Yes to configure a read-only mount at `/mnt/immich-library`. The installer asks for the storage hostname (or IPv4 address), SSH username and absolute remote path without spaces.
+
+If SSHFS support is declined, no SSHFS packages or mount are configured; existing Community Scripts FUSE settings are unchanged.
+
+### Configure during installation
 
 Use an existing key pair or choose to generate one during installation. To prepare your own key, run on the Proxmox host:
 
@@ -49,6 +56,35 @@ mount /mnt/immich-library
 ```
 
 The installer creates a persistent `/etc/fstab` entry with strict SSH host-key verification. The read-only mount uses `allow_other` so Immich can read it; other local users can also access the mounted files. Use a dedicated storage account with appropriate read permissions. After the mount is active, add `/mnt/immich-library` in Immich as an external library.
+
+### Configure later
+
+For a prepared LXC, enter the container as root when the storage details are available. Use a matching existing key pair in `/root/.ssh/id_ed25519_immich` and `/root/.ssh/id_ed25519_immich.pub` (private key mode 600), or optionally generate one if neither file exists:
+
+```bash
+install -d -m 700 /root/.ssh
+ssh-keygen -t ed25519 -N '' -f /root/.ssh/id_ed25519_immich
+```
+
+If needed, authorize the public key using `ssh-copy-id` as shown above. Verify the storage host fingerprint using the SFTP command above before accepting it. Create the local mount directory:
+
+```bash
+install -d -m 755 /mnt/immich-library
+```
+
+Add the following entry to `/etc/fstab` inside the LXC, replacing `user`, `host` and `/remote/photos`:
+
+```fstab
+user@host:/remote/photos /mnt/immich-library fuse.sshfs ro,_netdev,nofail,allow_other,IdentityFile=/root/.ssh/id_ed25519_immich,IdentitiesOnly=yes,BatchMode=yes,StrictHostKeyChecking=yes,ConnectTimeout=10 0 0
+```
+
+```bash
+systemctl daemon-reload
+mount /mnt/immich-library
+mountpoint -q /mnt/immich-library
+```
+
+Once the mount is active, add the path as an external library in Immich. There is no need to run the installer again.
 
 ## Patches
 
