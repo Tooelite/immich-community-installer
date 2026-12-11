@@ -2,7 +2,7 @@
 
 **Native Immich on Proxmox VE with protection against automatic asset removal and optional read-only SSHFS libraries.**
 
-This fork of [Community Scripts — Proxmox VE](https://github.com/community-scripts/ProxmoxVE) is intended for installations that keep their original photos and videos on separate storage and use Immich to index, organize and view them. It builds Immich in an LXC without Docker, using the upstream installer and a release-specific source patch.
+This fork of [Community Scripts - Proxmox VE](https://github.com/community-scripts/ProxmoxVE) is intended for installations that keep their original photos and videos on separate storage and use Immich to index, organize and view them. It builds Immich in an LXC without Docker, using the upstream installer and a release-specific source patch.
 
 ## Why protect existing assets?
 
@@ -16,7 +16,7 @@ In the Immich administration interface, open **Administration → Settings → E
 
 The additional **Protect existing assets** switch is enabled by default. Change it and click **Save** to configure the behavior. Library watching and periodic scanning remain independently configurable.
 
-![Immich administration – External Library settings with Protect existing assets enabled](.github/assets/immich-protection-en.webp)
+![Immich administration - External Library settings with Protect existing assets enabled](.github/assets/immich-protection-en.webp)
 
 *The enabled protection switch in the English Immich administration interface.*
 
@@ -69,12 +69,12 @@ For unprivileged Immich LXC installations, nesting must be enabled for Redis use
 
 On the Proxmox host, the installer asks:
 
-1. **Enable SSHFS support for external libraries?** — No: skip SSHFS. Yes: preselect FUSE in the installation menu.
-2. **Configure SSHFS connection now? (No: prepare only)** — Choose Yes or No after the installation menu.
+1. **Enable SSHFS support for external libraries?** - No: skip SSHFS. Yes: preselect FUSE in the installation menu.
+2. **Configure SSHFS connection now? (No: prepare only)** - Choose Yes or No after the installation menu.
 
 Keep FUSE enabled. Otherwise SSHFS setup is skipped.
 
-### Yes — configure now
+### Yes - configure now
 
 Enter the SSH storage hostname or IPv4 address, SSH username and absolute remote library path (no spaces).
 
@@ -87,7 +87,7 @@ After creating the LXC, the installer copies the keys into it, offers to authori
 
 If the mount fails, follow the authentication and mount commands below (the `/etc/fstab` entry already exists if the installer reached the mount attempt). The key copies on the Proxmox host remain under `/run/immich-sshfs` until reboot or manual removal.
 
-### No — prepare only
+### No - prepare only
 
 The installer installs `fuse3`, `sshfs` and `openssh-client`. No connection details, SSH keys or mount configuration are created.
 
@@ -135,12 +135,12 @@ Current patch: [Immich v3.4.2](patches/immich/3.4.2/patch.sh). New releases requ
 The following documentation describes the upstream project, not additional features maintained by this fork.
 
 <div align="center">
-  <a href=".github/assets/community-scripts.svg"><img src=".github/assets/community-scripts.png" width="112" height="112" alt="Community Scripts — Proxmox VE logo" /></a>
+  <a href=".github/assets/community-scripts.svg"><img src=".github/assets/community-scripts.png" width="112" height="112" alt="Community Scripts - Proxmox VE logo" /></a>
   <!-- Editable artwork: .github/assets/community-scripts.svg; PNG export: 512 × 512. -->
 
-  <h1>Community Scripts — Proxmox VE</h1>
+  <h1>Community Scripts - Proxmox VE</h1>
   <p><strong>One-command installations for services, containers and VMs on Proxmox VE</strong><br/>
-  A community project — built on the foundation of <a href="https://github.com/tteck">@tteck</a>'s original work</p>
+  A community project - built on the foundation of <a href="https://github.com/tteck">@tteck</a>'s original work</p>
 
   <p>
     <a href="https://community-scripts.org"><img src="https://img.shields.io/badge/Website-community--scripts.org-4c9b3f?style=flat-square" alt="Website" /></a>
@@ -174,7 +174,7 @@ Ready-made commands for every application are on
 ## Getting started
 
 1. Go to **[community-scripts.org](https://community-scripts.org)**
-2. Search for the service you want — Home Assistant, Nginx Proxy Manager, Jellyfin
+2. Search for the service you want - Home Assistant, Nginx Proxy Manager, Jellyfin
 3. Copy the one-line install command from the script page
 4. Open your **Proxmox shell** and paste it
 5. Choose **Default** or **Advanced** and follow the prompts
@@ -183,7 +183,7 @@ Each script page lists what the container includes, the default resources and
 the post-install notes.
 
 > These commands run as root on your host. Every script is readable in this
-> repository, and each script page links to its source — read it before you
+> repository, and each script page links to its source - read it before you
 > paste it, as you would with any installer.
 
 ---
@@ -203,7 +203,7 @@ update
 ```
 
 It updates the installed application and reaches settings that would otherwise
-mean editing config files by hand. VM scripts have no built-in updater — use the
+mean editing config files by hand. VM scripts have no built-in updater - use the
 guest's own package manager.
 
 ---
@@ -212,7 +212,7 @@ guest's own package manager.
 
 | Component | Details |
 | --------- | ------- |
-| **Proxmox VE** | 8.0 – 8.4, or 9.0 – 9.3 |
+| **Proxmox VE** | 8.0 - 8.4, or 9.0 - 9.3 |
 | **Access** | Root shell on the Proxmox host |
 | **Network** | Internet access during installation |
 
@@ -224,7 +224,7 @@ Virtual machine scripts need the same versions as containers.
 
 | Repository | Contains |
 | ---------- | -------- |
-| [core](https://github.com/community-scripts/core) | The engine — container and VM creation, the wizard, error handling |
+| [core](https://github.com/community-scripts/core) | The engine - container and VM creation, the wizard, error handling |
 | **ProxmoxVE** (this repo) | Canonical application scripts, plus `tools/pve/`, `vm/` and `turnkey/` |
 | [Incus](https://github.com/community-scripts/Incus) | The same scripts on an Incus host, plus Incus VMs and host tooling |
 | [DevScripts](https://github.com/community-scripts/DevScripts) | Where new scripts are tested before they land here |
@@ -235,13 +235,13 @@ Virtual machine scripts need the same versions as containers.
 
 | Folder | Contents |
 | ------ | -------- |
-| `ct/` | Application scripts — the command you paste |
+| `ct/` | Application scripts - the command you paste |
 | `install/` | What each script installs inside the container |
 | `vm/` | Virtual machine scripts |
 | `tools/pve/` | Host tooling: post-install, hardware passthrough, maintenance |
 | `turnkey/` | TurnKey Linux appliance helper |
 
-Application metadata — name, description, logo, tags — is managed on the website,
+Application metadata - name, description, logo, tags - is managed on the website,
 not in this repository. Use the **Report Issue** link on any script page to
 request a change.
 
@@ -250,7 +250,7 @@ request a change.
 ## Testing a fork or branch
 
 Engine and scripts resolve independently, so either can point somewhere else.
-Put the variable on the command itself — nothing needs exporting.
+Put the variable on the command itself - nothing needs exporting.
 
 To run your own copy of the scripts:
 
@@ -269,20 +269,20 @@ COMMUNITY_SCRIPTS_CORE_URL=https://raw.githubusercontent.com/YOU/core/my-branch 
   bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/debian.sh)"
 ```
 
-A local checkout of core wins over both — point at it with
+A local checkout of core wins over both - point at it with
 `COMMUNITY_SCRIPTS_CORE_DIR`.
 
 ---
 
 ## Contributing
 
-This project runs on community contributions. New scripts, fixes, bug reports —
+This project runs on community contributions. New scripts, fixes, bug reports -
 all of it helps.
 
 | I want to… | Go here |
 | ---------- | ------- |
-| Add a **new** script | [DevScripts](https://github.com/community-scripts/DevScripts) — new scripts are tested there first |
-| Fix or improve an **existing** script | [Contributing Guidelines](CONTRIBUTING.md) — open a PR here |
+| Add a **new** script | [DevScripts](https://github.com/community-scripts/DevScripts) - new scripts are tested there first |
+| Fix or improve an **existing** script | [Contributing Guidelines](CONTRIBUTING.md) - open a PR here |
 | Change how containers are built | [core](https://github.com/community-scripts/core) |
 | Report a bug or a broken script | [Issues](https://github.com/community-scripts/ProxmoxVE/issues) |
 | Request a script or a feature | [Discussions](https://github.com/community-scripts/ProxmoxVE/discussions) |
@@ -293,7 +293,7 @@ all of it helps.
 
 - **New scripts go to [DevScripts](https://github.com/community-scripts/DevScripts), not here.** PRs adding new scripts to this repository will be closed.
 - Keep a PR to one fix or one feature.
-- A bug that also happens on Incus is an application or engine bug — say so in the report.
+- A bug that also happens on Incus is an application or engine bug - say so in the report.
 - Read the [Contributing Guidelines](CONTRIBUTING.md) before your first PR.
 
 ---
@@ -390,7 +390,7 @@ This project is maintained by volunteers. Infrastructure costs come out of
 pocket and the work happens in people's spare time.
 
 **30% of all donations are forwarded directly to cancer research and hospice
-care** — a cause that was important to tteck.
+care** - a cause that was important to tteck.
 
 <div align="center">
   <a href="https://ko-fi.com/community_scripts">
@@ -406,7 +406,7 @@ care** — a cause that was important to tteck.
 
 ## License
 
-MIT — free to use, modify and redistribute, for personal and commercial
+MIT - free to use, modify and redistribute, for personal and commercial
 purposes. See [LICENSE](LICENSE).
 
 ---
