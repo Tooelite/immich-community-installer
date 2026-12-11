@@ -7,7 +7,7 @@ The upstream Community Scripts installer determines the Immich release, dependen
 ## Scope
 
 - Protect existing external-library entries from automatic removal when files are missing, inaccessible or excluded, including filesystem watcher unlink events.
-- Preserve explicit user-initiated deletion and trash operations; disable automatic trash expiration in the initial patch candidate.
+- A single **Protect existing assets** switch under Administration → Settings → External Library enables the patch by default. It also prevents automatic trash expiration globally. Turning it off restores upstream behavior; manual deletion remains available.
 - Resolve patches for the exact release selected by the Community Scripts installer and reject missing, unapproved or altered patches.
 - Keep the regular in-container `update` command pointed at this fork through the existing Community Scripts update entrypoint.
 - Leave unrelated application installers and the Community Scripts core unchanged.
