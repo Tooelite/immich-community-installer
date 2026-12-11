@@ -43,65 +43,146 @@ immich_check_fork() {
   prompt_confirm "Continue with the current installer fork?" "n"
 }
 
-# Collect mount details and prepare the key pair before creating the container.
-immich_sshfs_prepare() {
+# Collect and validate connection details using the existing Core prompts.
+immich_sshfs_details() {
   SSHFS_HOST="$(prompt_input "SSH storage hostname or IPv4 address" "")"
   SSHFS_USER="$(prompt_input "SSH username" "")"
   SSHFS_PATH="$(prompt_input "Remote library path" "")"
+  SSHFS_MOUNT="$(prompt_input "Local mount path" "/mnt/immich-library")"
   if [[ ! "$SSHFS_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ||
     ! "$SSHFS_USER" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ||
-    ! "$SSHFS_PATH" =~ ^/[a-zA-Z0-9_./-]*$ ]]; then
-    msg_error "Enter a valid SSH host, user and absolute path without spaces"
+    ! "$SSHFS_PATH" =~ ^/[a-zA-Z0-9_./-]*$ ||
+    ! "$SSHFS_MOUNT" =~ ^/mnt/[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]]; then
+    msg_error "Use a valid SSH host, user, absolute remote path and mount directory directly under /mnt (no spaces)"
     return 1
   fi
+  msg_info "SSHFS: $SSHFS_USER@$SSHFS_HOST:$SSHFS_PATH -> $SSHFS_MOUNT (read-only)"
+  prompt_confirm "Use this SSHFS configuration?" "n"
+}
 
-  # Host-side staging is temporary; the LXC keeps its own key pair.
-  install -d -m 700 /run/immich-sshfs || return 1
-  SSHFS_KEY="/run/immich-sshfs/id_ed25519_immich"
-  if [[ ! -e "$SSHFS_KEY" && ! -L "$SSHFS_KEY" &&
-    ! -e "$SSHFS_KEY.pub" && ! -L "$SSHFS_KEY.pub" ]] &&
-    prompt_confirm "Generate a dedicated SSH key pair?" "n"; then
-    ssh-keygen -t ed25519 -N '' -f "$SSHFS_KEY" || return 1
-  fi
-  if [[ ! -f "$SSHFS_KEY" || ! -f "$SSHFS_KEY.pub" ]]; then
-    msg_error "Place both SSH key files at $SSHFS_KEY and $SSHFS_KEY.pub, then run the installer again"
+# Validate or generate a key pair at the specified location. Never overwrite keys.
+immich_sshfs_key() {
+  local key="$1" public_key
+  install -d -m 700 "$(dirname "$key")" || return 1
+  if [[ -L "$key" || -L "$key.pub" ]]; then
+    msg_error "SSH key paths must not be symbolic links"
     return 1
   fi
-  # The persistent mount needs a matching key pair usable without a passphrase.
-  local public_key
-  if ! public_key="$(ssh-keygen -y -P '' -f "$SSHFS_KEY" 2>/dev/null)" ||
-    [[ "$(awk '{print $1, $2}' <<<"$public_key")" != "$(awk 'NR == 1 {print $1, $2}' "$SSHFS_KEY.pub")" ]]; then
+  if [[ ! -e "$key" && ! -e "$key.pub" ]] &&
+    prompt_confirm "Generate a dedicated SSH key pair?" "n"; then
+    ssh-keygen -t ed25519 -N '' -f "$key" || return 1
+  fi
+  if [[ ! -f "$key" || ! -f "$key.pub" ]]; then
+    msg_error "Provide both SSH key files at $key and $key.pub, then retry"
+    return 1
+  fi
+  if ! public_key="$(ssh-keygen -y -P '' -f "$key" 2>/dev/null)" ||
+    [[ "$(awk '{print $1, $2}' <<<"$public_key")" != "$(awk 'NR == 1 {print $1, $2}' "$key.pub")" ]]; then
     msg_error "Use a matching SSH key pair without a passphrase (private key mode 600)"
     return 1
   fi
 }
 
-# Transfer the key only to the finished LXC, not through the install environment.
+# Run the same mount configuration on the host or in an existing Immich LXC.
+immich_sshfs_exec() {
+  if command -v pveversion >/dev/null 2>&1; then
+    pct exec "$CTID" -- "$@"
+  else
+    "$@"
+  fi
+}
+
+immich_sshfs_mount() {
+  local key="/root/.ssh/id_ed25519_immich" mountpoint="$SSHFS_MOUNT"
+  local remote="$SSHFS_USER@$SSHFS_HOST" entry existing active src type opts
+  entry="$remote:$SSHFS_PATH $mountpoint fuse.sshfs ro,_netdev,nofail,allow_other,IdentityFile=$key,IdentitiesOnly=yes,BatchMode=yes,StrictHostKeyChecking=yes,ConnectTimeout=10 0 0"
+  # Refuse conflicts rather than replacing existing mounts or fstab entries.
+  existing="$(immich_sshfs_exec awk -v target="$mountpoint" '$1 !~ /^#/ && $2 == target {print $1, $2, $3, $4, $5, $6}' /etc/fstab)" || return 1
+  if [[ -n "$existing" && "$existing" != "$entry" ]]; then
+    msg_error "Conflicting or duplicate fstab entry for $mountpoint; no changes made"
+    return 1
+  fi
+  if active="$(immich_sshfs_exec findmnt -rn -M "$mountpoint" -o SOURCE,FSTYPE,OPTIONS)"; then
+    read -r src type opts <<<"$active"
+    if [[ "$active" == *$'\n'* || "$src" != "$remote:$SSHFS_PATH" || "$type" != "fuse.sshfs" || ",$opts," != *,ro,* ]]; then
+      msg_error "A different or writable filesystem is mounted at $mountpoint; no changes made"
+      return 1
+    fi
+  else
+    # Do not hide existing local data or mount through a symbolic link.
+    if ! immich_sshfs_exec bash -c '[[ "$(realpath -m -- "$1")" == "$1" && ! -L "$1" ]] && { [[ ! -e "$1" ]] || { [[ -d "$1" ]] && found="$(find "$1" -mindepth 1 -maxdepth 1 -print -quit)" && [[ -z "$found" ]]; }; }' -- "$mountpoint"; then
+      msg_error "Mount directory must be empty and must not be a symbolic link: $mountpoint"
+      return 1
+    fi
+    immich_sshfs_exec install -d -m 755 "$mountpoint" || return 1
+  fi
+
+  if [[ -z "$existing" ]]; then
+    # Use a unique backup and append only after the backup succeeds.
+    immich_sshfs_exec bash -c 'backup="$(mktemp /etc/fstab.immich.XXXXXX)" && cp -p /etc/fstab "$backup" && printf "\n%s\n" "$1" >>/etc/fstab' -- "$entry" || return 1
+    immich_sshfs_exec systemctl daemon-reload || return 1
+  fi
+  if [[ -z "$active" ]]; then
+    immich_sshfs_exec mount "$mountpoint" || {
+      msg_warn "Mount failed; authorize the SSH key and verify the remote host key, then retry SSHFS configuration"
+      return 1
+    }
+  fi
+  active="$(immich_sshfs_exec findmnt -rn -M "$mountpoint" -o SOURCE,FSTYPE,OPTIONS)" || return 1
+  read -r src type opts <<<"$active"
+  if [[ "$active" == *$'\n'* || "$src" != "$remote:$SSHFS_PATH" || "$type" != "fuse.sshfs" || ",$opts," != *,ro,* ]]; then
+    msg_error "Expected read-only SSHFS mount was not found: $mountpoint"
+    return 1
+  fi
+  if ! immich_sshfs_exec runuser -u immich -- ls -A -- "$mountpoint" >/dev/null; then
+    msg_error "Immich cannot read $mountpoint; check remote SSH user and directory permissions"
+    return 1
+  fi
+  msg_ok "Read-only SSHFS mount verified for immich: $mountpoint"
+}
+
+immich_sshfs_authorize() {
+  local key="/root/.ssh/id_ed25519_immich" remote="$SSHFS_USER@$SSHFS_HOST"
+  if ! prompt_confirm "Copy the public SSH key to $remote (ssh-copy-id)?" "n"; then
+    return 0
+  fi
+  if command -v pveversion >/dev/null 2>&1; then
+    lxc-attach -n "$CTID" -- ssh-copy-id -i "$key.pub" -o StrictHostKeyChecking=ask "$remote" </dev/tty
+  else
+    ssh-copy-id -i "$key.pub" -o StrictHostKeyChecking=ask "$remote" </dev/tty
+  fi
+}
+
+# Configure now: prepare the key on the host, then transfer it to the new LXC.
+immich_sshfs_prepare() {
+  immich_sshfs_details || return 1
+  SSHFS_KEY="/run/immich-sshfs/id_ed25519_immich"
+  immich_sshfs_key "$SSHFS_KEY"
+}
+
 immich_sshfs_finish() {
-  local key="/root/.ssh/id_ed25519_immich" mountpoint="/mnt/immich-library"
-  local remote="$SSHFS_USER@$SSHFS_HOST" entry
+  local key="/root/.ssh/id_ed25519_immich"
   pct exec "$CTID" -- test -s /root/.immich_patch_sha256 || return 1
   pct exec "$CTID" -- test ! -e "$key" || return 1
   pct exec "$CTID" -- test ! -e "$key.pub" || return 1
   pct exec "$CTID" -- install -d -m 700 /root/.ssh || return 1
   pct push "$CTID" "$SSHFS_KEY" "$key" --perms 0600 --user 0 --group 0 || return 1
   pct push "$CTID" "$SSHFS_KEY.pub" "$key.pub" --perms 0644 --user 0 --group 0 || return 1
-  pct exec "$CTID" -- install -d -m 755 "$mountpoint" || return 1
+  MODE= mode= immich_sshfs_authorize || msg_warn "SSH key transfer failed; authorize the key manually"
+  immich_sshfs_mount
+}
 
-  # Verify the remote host key interactively; never disable host verification.
-  if MODE= mode= prompt_confirm "Copy the public SSH key to $remote (ssh-copy-id)?" "n"; then
-    lxc-attach -n "$CTID" -- ssh-copy-id -i "$key.pub" -o StrictHostKeyChecking=ask "$remote" </dev/tty ||
-      msg_warn "SSH key transfer failed; authorize the key manually"
-  fi
-
-  entry="$remote:$SSHFS_PATH $mountpoint fuse.sshfs ro,_netdev,nofail,allow_other,IdentityFile=$key,IdentitiesOnly=yes,BatchMode=yes,StrictHostKeyChecking=yes,ConnectTimeout=10 0 0"
-  pct exec "$CTID" -- bash -c 'printf "%s\n" "$1" >>/etc/fstab' -- "$entry" || return 1
-  pct exec "$CTID" -- systemctl daemon-reload || return 1
-  if pct exec "$CTID" -- mount "$mountpoint" && pct exec "$CTID" -- mountpoint -q "$mountpoint"; then
-    msg_ok "SSHFS mounted at $mountpoint"
-  else
-    msg_warn "SSHFS mount not active; authorize the key and verify the host key inside the LXC, then mount $mountpoint"
-  fi
+# Configure later: use the installed LXC, never rebuild or update Immich.
+immich_sshfs_configure() {
+  [[ "$EUID" == 0 && -d /opt/immich && -c /dev/fuse ]] || {
+    msg_error "Run inside the installed Immich LXC as root with FUSE enabled"
+    return 1
+  }
+  immich_sshfs_details || return 1
+  ensure_dependencies fuse3 sshfs openssh-client || return 1
+  immich_sshfs_key "/root/.ssh/id_ed25519_immich" || return 1
+  immich_sshfs_authorize || msg_warn "SSH key transfer failed; authorize the key manually"
+  immich_sshfs_mount
 }
 
 immich_check_fork || exit 1
@@ -115,6 +196,15 @@ unset IMMICH_PATCH_HELPER
 immich_prepare_patch "$RELEASE" || exit 1
 
 function update_script() {
+  # Keep non-interactive updates and the default Core menu selection unchanged.
+  if [[ -t 0 ]] && ! is_unattended && [[ -d /opt/immich ]]; then
+    local action
+    action="$(msg_menu "Immich actions" "1" "Update Immich" "2" "Configure SSHFS")"
+    if [[ "$action" == "2" ]]; then
+      immich_sshfs_configure || exit 1
+      exit 0
+    fi
+  fi
   immich_check_release "$RELEASE" || exit 1
   header_info
   msg_warn "$(_cs_scripts_ref_line)"
@@ -639,8 +729,8 @@ if [[ "$IMMICH_SSHFS" == "1" ]]; then
   if [[ "${ENABLE_FUSE:-no}" != "yes" ]]; then
     msg_warn "SSHFS support skipped because FUSE is disabled in the selected container settings"
     export IMMICH_SSHFS=0
-  elif prompt_confirm "Configure SSHFS connection now? (No: prepare only)" "n"; then
-    immich_sshfs_prepare || exit 1
+  elif MODE= mode= prompt_confirm "Configure SSHFS connection now? (No: prepare only)" "n"; then
+    MODE= mode= immich_sshfs_prepare || exit 1
     SSHFS_CONFIGURE=1
   fi
 fi
@@ -648,7 +738,7 @@ build_container
 if [[ "$SSHFS_CONFIGURE" == "1" ]]; then
   immich_sshfs_finish || msg_warn "SSHFS setup incomplete; see the SSHFS section in the installer README"
 elif [[ "$IMMICH_SSHFS" == "1" ]]; then
-  msg_ok "SSHFS support ready; see the SSHFS section in the installer README to configure the connection"
+  msg_ok "SSHFS support ready; run update inside the Immich LXC and select Configure SSHFS"
 fi
 description
 
