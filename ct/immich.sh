@@ -1,4 +1,20 @@
 #!/usr/bin/env bash
+# The Community Scripts release pin remains the only target version.
+RELEASE="v3.4.2"
+readonly IMMICH_PATCH_TARGET="$RELEASE"
+export COMMUNITY_SCRIPTS_URL="${COMMUNITY_SCRIPTS_URL:-https://raw.githubusercontent.com/Tooelite/immich-community-installer/main}"
+# Never load the original installer or patches from another repository.
+if [[ ! "$COMMUNITY_SCRIPTS_URL" =~ ^https://raw\.githubusercontent\.com/Tooelite/immich-community-installer/[A-Za-z0-9._/-]+$ ]]; then
+  printf 'Immich: unsupported installer origin: %s\n' "$COMMUNITY_SCRIPTS_URL" >&2
+  exit 1
+fi
+IMMICH_PATCH_GATE="$(curl -fsSL --retry 2 --connect-timeout 10 --max-time 60 "${COMMUNITY_SCRIPTS_URL%/}/patches/immich/release-gate.sh")" || exit 1
+[[ -n "$IMMICH_PATCH_GATE" ]] || { echo 'Immich patch gate is empty; refusing to continue.' >&2; exit 1; }
+IMMICH_PATCH_CONTENT="$(bash -c "$IMMICH_PATCH_GATE" -- "$IMMICH_PATCH_TARGET" "$COMMUNITY_SCRIPTS_URL")" || exit 1
+[[ -n "$IMMICH_PATCH_CONTENT" ]] || { echo 'No verified Immich patch; refusing to continue.' >&2; exit 1; }
+readonly IMMICH_PATCH_CONTENT
+unset IMMICH_PATCH_GATE
+
 _cs_boot="${COMMUNITY_SCRIPTS_CORE_DIR:-$(dirname "${BASH_SOURCE[0]}")/../../core}/core/build.func"
 source "$_cs_boot" 2>/dev/null || source <(curl -fsSL "${COMMUNITY_SCRIPTS_CORE_URL:-https://raw.githubusercontent.com/community-scripts/core/main}/core/build.func")
 # Copyright (c) 2021-2026 community-scripts ORG
@@ -23,6 +39,10 @@ color
 catch_errors
 
 function update_script() {
+  if [[ -n "${var_appversion:-}" && "${var_appversion#v}" != "${IMMICH_PATCH_TARGET#v}" ]]; then
+    msg_error "Immich version overrides are not supported by the patch gate."
+    exit 1
+  fi
   header_info
   check_container_storage
   check_container_resources
@@ -80,7 +100,7 @@ EOF
   fi
 
   cd /tmp
-  RELEASE="v3.4.2"
+  RELEASE="$IMMICH_PATCH_TARGET"
   if [[ -f ~/.intel_version ]]; then
     INTEL_SRC="https://raw.githubusercontent.com/immich-app/immich/${RELEASE}/machine-learning"
     curl -fsSL "${INTEL_SRC}/scripts/install-intel-runtime.sh" -o ./intel-runtime 2>/dev/null ||
@@ -135,6 +155,10 @@ EOF
 
     setup_uv
     CLEAN_INSTALL=1 fetch_and_deploy_gh_release "Immich" "immich-app/immich" "tarball" "${RELEASE}" "$SRC_DIR"
+    if ! bash -c "$IMMICH_PATCH_CONTENT" -- "$IMMICH_PATCH_TARGET" "$SRC_DIR"; then
+      msg_error "Immich patch failed; refusing to build or deploy unpatched code."
+      exit 1
+    fi
 
     # An interrupted update leaves app/ empty, so there may be no immich-admin to call.
     if [[ "$PREV_IMMICH" > "2.5.1" && -x /opt/immich/app/bin/immich-admin ]]; then
@@ -427,6 +451,7 @@ EOF
       msg_error "Immich runs, but without machine learning (see the uv output above). Run update again to retry."
       exit 1
     fi
+    write_update_entrypoint "immich" "immich" "$COMMUNITY_SCRIPTS_URL" || exit 1
     systemctl restart immich-ml immich-web
     [[ -f /etc/systemd/system/immich-proxy.service ]] && systemctl restart immich-proxy
     msg_ok "Updated successfully!"
