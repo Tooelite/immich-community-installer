@@ -22,6 +22,8 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/Tooelite/immich-communit
 
 Use `update` inside the Immich container. Installation and updates check whether the installer fork is behind Community Scripts. If it is behind or the check fails, continuing requires explicit confirmation. The installer does not synchronize the fork.
 
+For unprivileged Immich LXC installations, nesting must be enabled for Redis user namespacing. If the selected settings disable nesting, the installer asks to enable it or aborts before container creation.
+
 ## Optional SSHFS support
 
 Choose whether to enable SSHFS support before the Community Scripts installation menu. This preselects Yes for FUSE in Advanced Install. If the final container settings disable FUSE (including saved defaults), SSHFS setup is skipped with a warning. Otherwise `fuse3`, `sshfs` and `openssh-client` are installed.

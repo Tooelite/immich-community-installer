@@ -626,6 +626,15 @@ fi
 start
 # Settings loaded by the host menu can override var_appversion and FUSE.
 immich_check_release "$RELEASE" || exit 1
+if command -v pveversion >/dev/null 2>&1 && [[ "${CT_TYPE:-1}" == "1" && "${ENABLE_NESTING:-1}" != "1" ]]; then
+  msg_warn "Nesting is required for Redis user namespacing in an unprivileged Immich LXC"
+  if ! MODE= mode= prompt_confirm "Enable nesting and continue?" "n"; then
+    msg_error "Installation aborted before container creation"
+    exit 1
+  fi
+  ENABLE_NESTING=1
+  var_nesting=1
+fi
 if [[ "$IMMICH_SSHFS" == "1" ]]; then
   if [[ "${ENABLE_FUSE:-no}" != "yes" ]]; then
     msg_warn "SSHFS support skipped because FUSE is disabled in the selected container settings"
