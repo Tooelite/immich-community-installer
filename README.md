@@ -12,19 +12,40 @@ The upstream Community Scripts installer determines the Immich release, dependen
 - Keep the regular in-container `update` command pointed at this fork through the existing Community Scripts update entrypoint.
 - Leave unrelated application installers and the Community Scripts core unchanged.
 
-## Installation and updates
+## Installation on Proxmox VE
 
-**Development status:** No patch is approved for production yet. Setup and updates using the modified scripts intentionally abort until a tested patch is approved. The original scripts on the default branch remain upstream code until the changes are merged.
+**Development status:** No patch is approved for production yet. Do not run the installation command until the modified installer has been merged into the default branch and a patch has been approved. The current unmodified default branch would install upstream Immich.
 
-After the feature is merged and a release approved, run the following on the Proxmox host:
+### Create an Immich LXC container
+
+Open the **Shell** of the target Proxmox VE node (not an existing LXC container) in the PVE web interface, or connect to the node over SSH as root. Run:
 
 ```bash
 origin=https://raw.githubusercontent.com/Tooelite/immich-community-installer/main
 installer="$(curl -fsSL "$origin/ct/immich.sh")" &&
+  [ -n "$installer" ] &&
   COMMUNITY_SCRIPTS_URL="$origin" bash -c "$installer"
 ```
 
-For containers provisioned by this installer, run `update` inside the container. Do not use the unmodified upstream Immich installer to update a patched installation. Existing upstream installations are not automatically migrated.
+The existing Community Scripts setup interface provisions a native Immich LXC. The explicit `COMMUNITY_SCRIPTS_URL` is required to select the fork for the container-side installation and subsequent updates.
+
+### Update an installed container
+
+Open the console of the Immich LXC or connect to that container via SSH as root:
+
+```bash
+update
+```
+
+The generated `/usr/bin/update` must reference this fork. To verify the configured source inside the container:
+
+```bash
+grep '^export COMMUNITY_SCRIPTS_URL=' /usr/bin/update
+```
+
+Expected value: `https://raw.githubusercontent.com/Tooelite/immich-community-installer/main`.
+
+Do not use the unmodified upstream Immich installer to update a patched installation. Existing upstream installations are not automatically migrated.
 
 ## Patch lifecycle
 
