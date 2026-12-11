@@ -96,6 +96,11 @@ jobs:
       - name: Run patched regression tests
         working-directory: upstream-immich/server
         run: pnpm run test --run src/services/library.service.spec.ts src/services/asset.service.spec.ts src/services/trash.service.spec.ts
+      - name: Build patched web administration
+        working-directory: upstream-immich
+        run: |
+          pnpm --filter @immich/sdk --filter immich-web --filter @immich/cli install --frozen-lockfile
+          pnpm --filter @immich/sdk --filter immich-web --filter @immich/cli build
       - name: Upload candidate diff
         if: always()
         uses: actions/upload-artifact@v4
