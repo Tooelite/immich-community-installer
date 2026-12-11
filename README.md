@@ -1,3 +1,37 @@
+# Immich Community Installer
+
+Fork of [Community Scripts — Proxmox VE](https://github.com/community-scripts/ProxmoxVE). Adds deletion protection to native Immich LXC installations.
+
+## Protection
+
+Enable or disable **Protect existing assets** in Administration → Settings → External Library. Enabled by default.
+
+- Keeps external library entries when originals are missing, inaccessible or excluded, including watcher unlink events.
+- Keeps original video entries when motion photo extraction replaces a link.
+- Disables scheduled trash expiration for all assets. Manual deletion, restoration and trash emptying remain available.
+
+With protection disabled, Immich uses its normal deletion behavior. Missing files may remain visible until manual cleanup; renamed files may be imported again. The setting does not cancel already queued deletion jobs.
+
+## Installation and updates
+
+Run on the Proxmox VE host:
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/Tooelite/immich-community-installer/main/ct/immich.sh)"
+```
+
+Use `update` inside the Immich container.
+
+## Patches
+
+The Immich release selects `patches/immich/patch-vX.Y.Z.sh` and its checksum file `approved-vX.Y.Z.sha256`. Missing files or checksum mismatches stop the installer. Source files are checked before patching. The installed patch checksum is also used to detect updates without an Immich version change.
+
+---
+
+## Original Community Scripts documentation
+
+The following documentation describes the upstream project, not additional features maintained by this fork.
+
 <div align="center">
   <a href=".github/assets/community-scripts.svg"><img src=".github/assets/community-scripts.png" width="112" height="112" alt="Community Scripts — Proxmox VE logo" /></a>
   <!-- Editable artwork: .github/assets/community-scripts.svg; PNG export: 512 × 512. -->

@@ -5,10 +5,22 @@
 # License: MIT | https://github.com/community-scripts/ProxmoxVE/raw/main/LICENSE
 # Source: https://immich.app | Github: https://github.com/immich-app/immich
 
+# Match the release selected by the host; the core passes the scripts origin.
+RELEASE="v3.4.2"
+readonly RELEASE
+
 source /dev/stdin <<<"$FUNCTIONS_FILE_PATH"
 color
 verb_ip6
 catch_errors
+# Check approval before OS and package setup.
+if ! IMMICH_PATCH_HELPER="$(_cs_curl_retry "${COMMUNITY_SCRIPTS_URL%/}/patches/immich/release-gate.sh")" || [[ -z "$IMMICH_PATCH_HELPER" ]]; then
+  msg_error "Immich patch helper unavailable"
+  exit 1
+fi
+source /dev/stdin <<<"$IMMICH_PATCH_HELPER"
+unset IMMICH_PATCH_HELPER
+immich_prepare_patch "$RELEASE" || exit 1
 setting_up_container
 network_check
 update_os
@@ -23,7 +35,6 @@ if [[ "$(arch_resolve)" == "amd64" ]] && ! grep -qm1 sse4_2 /proc/cpuinfo; then
   exit 236
 fi
 
-RELEASE="v3.4.2"
 if lscpu | grep -q 'GenuineIntel'; then
   ML_TYPE="${var_immich_ml_type:-}"
   if [[ -z "$ML_TYPE" ]]; then
@@ -139,6 +150,9 @@ APP_DIR="${INSTALL_DIR}/app"
 PLUGIN_DIR="${APP_DIR}/plugins/immich-plugin-core"
 ML_DIR="${APP_DIR}/machine-learning"
 GEO_DIR="${INSTALL_DIR}/geodata"
+# Validate the downloaded sources before database and application setup.
+fetch_and_deploy_gh_release "Immich" "immich-app/immich" "tarball" "$RELEASE" "$SRC_DIR"
+immich_apply_patch "$RELEASE" "$SRC_DIR" || exit 1
 mkdir -p {"${APP_DIR}","${UPLOAD_DIR}","${GEO_DIR}","${INSTALL_DIR}"/cache}
 
 msg_info "Installing GeoNames data"
@@ -249,7 +263,6 @@ fi
 echo "$BASE_REF" >~/.immich_base_image
 msg_ok "Deployed prebuilt image-processing libraries"
 
-fetch_and_deploy_gh_release "Immich" "immich-app/immich" "tarball" "${RELEASE}" "$SRC_DIR"
 PNPM_VERSION="$(jq -r '.packageManager | split("@")[1] | split("+")[0]' ${SRC_DIR}/package.json)"
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 NODE_VERSION="26" NODE_MODULE="corepack" setup_nodejs
@@ -523,4 +536,6 @@ msg_ok "Modified user, created env file, scripts and services"
 
 motd_ssh
 customize
+# A same-version update compares this digest with the approved patch.
+printf '%s\n' "$IMMICH_PATCH_SHA256" >~/.immich_patch_sha256
 cleanup_lxc
