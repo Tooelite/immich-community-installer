@@ -11,143 +11,153 @@ check_blob() {
   [[ "$actual" == "$expected" ]] || { printf 'Unexpected upstream blob: %s\n' "$file" >&2; return 1; }
 }
 # GitHub release archives do not include .git; validate the original file blobs.
+check_blob '8854d30d4f84c1f2e0753ac53d23ff9603b16129' 'server/src/dtos/config.dto.ts'
 check_blob 'f63e5696d7d6ca8889d7cf0c51babb4678a15b68' 'server/src/services/library.service.ts'
-  check_blob 'e53d20f64788619a0fd2ff4d0c95d93f0315e717' 'server/src/services/asset.service.ts'
-  check_blob '601a6d31f82b128cf7ae7e53633e7a7a340753bf' 'server/src/services/library.service.spec.ts'
-  check_blob 'a30753fbd354b2e674ad2ecf314e8ecd2f5b79b1' 'server/src/services/asset.service.spec.ts'
+check_blob 'e53d20f64788619a0fd2ff4d0c95d93f0315e717' 'server/src/services/asset.service.ts'
+check_blob '601a6d31f82b128cf7ae7e53633e7a7a340753bf' 'server/src/services/library.service.spec.ts'
+check_blob 'a30753fbd354b2e674ad2ecf314e8ecd2f5b79b1' 'server/src/services/asset.service.spec.ts'
+check_blob '2bce1b7a7e68717e2ebad33567c06b477d93c602' 'packages/sdk/src/fetch-client.ts'
+check_blob '38d199e160c86c9d7133c83bf90c33bcd219cb95' 'web/src/routes/admin/system-settings/LibrarySettings.svelte'
+check_blob 'd598a48b8328e24d218d66eb2efe0a40c4d62b3f' 'i18n/en.json'
+check_blob '9b75e22bbb130153ec960e0489a8f43810b6d8fa' 'i18n/de.json'
 patch_file="$(mktemp)"
 trap 'rm -f -- "$patch_file"' EXIT
 cat >"$patch_file" <<'IMMICH_PATCH'
+diff --git a/server/src/dtos/config.dto.ts b/server/src/dtos/config.dto.ts
+--- a/server/src/dtos/config.dto.ts
++++ b/server/src/dtos/config.dto.ts
+@@ -412,6 +412,7 @@
+     theme: z.object({ customCss: z.string().describe('Custom CSS for theming') }).meta({ id: 'AdminConfigThemeDto' }),
+     library: z
+       .object({
++        protectExistingAssets: configBool.default(true).describe('Prevent automatic library removal and trash expiration'),
+         scan: z
+           .object({
+             enabled: configBool.describe('Enabled'),
+@@ -780,6 +781,7 @@
+     customCss: '',
+   },
+   library: {
++    protectExistingAssets: true,
+     scan: {
+       enabled: true,
+       cronExpression: CronExpression.EVERY_DAY_AT_MIDNIGHT,
 diff --git a/server/src/services/library.service.ts b/server/src/services/library.service.ts
 --- a/server/src/services/library.service.ts
 +++ b/server/src/services/library.service.ts
-@@ -588,9 +588,9 @@
-       }
+@@ -482,6 +482,7 @@
  
-       this.logger.debug(
--        `Asset ${asset.originalPath} is no longer on disk or is inaccessible because of permissions, marking offline in library ${asset.libraryId}`,
-+        `Asset ${asset.originalPath} is inaccessible; retaining the existing library entry`,
-       );
--      return AssetSyncResult.OFFLINE;
-+      return AssetSyncResult.DO_NOTHING;
-     }
+   @OnJob({ name: JobName.LibrarySyncAssets, queue: QueueName.Library })
+   async handleSyncAssets(job: JobOf<JobName.LibrarySyncAssets>): Promise<JobStatus> {
++    const { library: { protectExistingAssets } } = await this.getConfig({ withCache: false });
+     const assets = await this.assetJobRepository.getForSyncAssets(job.assetIds);
+     const isInLibrary = createLibraryMatcher(job);
  
-     if (asset.isOffline && asset.status !== AssetStatus.Deleted) {
-@@ -679,14 +679,7 @@
+@@ -500,7 +501,7 @@
+     for (let i = 0; i < assets.length; i++) {
+       const asset = assets[i];
+       const stat = stats[i];
+-      const action = this.checkExistingAsset(asset, stat);
++      const action = this.checkExistingAsset(asset, stat, protectExistingAssets);
+       switch (action) {
+         case AssetSyncResult.DO_NOTHING: {
+           break;
+@@ -577,8 +578,14 @@
+       fileModifiedAt: Date;
+     },
+     stat: Stats | null,
++    protectExistingAssets: boolean,
+   ): AssetSyncResult {
+     if (!stat) {
++      if (protectExistingAssets !== false) {
++        this.logger.debug(`Retaining inaccessible asset ${asset.originalPath} in library ${asset.libraryId}`);
++        return AssetSyncResult.DO_NOTHING;
++      }
++
+       // File not found on disk or permission error
+       if (asset.isOffline) {
+         this.logger.verbose(
+@@ -679,6 +686,12 @@
  
    @OnJob({ name: JobName.LibraryRemoveAsset, queue: QueueName.Library })
    async handleAssetRemoval(job: JobOf<JobName.LibraryRemoveAsset>): Promise<JobStatus> {
--    // This is only for handling file unlink events via the file watcher
--    this.logger.verbose(`Deleting asset(s) ${job.paths} from library ${job.libraryId}`);
--    for (const assetPath of job.paths) {
--      const asset = await this.assetRepository.getByLibraryIdAndOriginalPath(job.libraryId, assetPath);
--      if (asset) {
--        await this.assetRepository.remove(asset);
--      }
--    }
-+    this.logger.verbose(`Ignoring automatic removal of ${job.paths.length} asset(s) from library ${job.libraryId}`);
- 
-     return JobStatus.Success;
-   }
-@@ -704,23 +697,7 @@
++    const { library } = await this.getConfig({ withCache: false });
++    if (library.protectExistingAssets !== false) {
++      this.logger.verbose(`Retaining assets after watcher unlink in library ${job.libraryId}`);
++      return JobStatus.Success;
++    }
++
+     // This is only for handling file unlink events via the file watcher
+     this.logger.verbose(`Deleting asset(s) ${job.paths} from library ${job.libraryId}`);
+     for (const assetPath of job.paths) {
+@@ -704,21 +717,24 @@
        return JobStatus.Success;
      }
  
 -    this.logger.log(
 -      `Checking ${assetCount} asset(s) against import paths and exclusion patterns in library ${library.id}...`,
 -    );
--
++    const { library: config } = await this.getConfig({ withCache: false });
++    if (config.protectExistingAssets === false) {
++      this.logger.log(
++        `Checking ${assetCount} asset(s) against import paths and exclusion patterns in library ${library.id}...`,
++      );
+ 
 -    const affectedAssetCount = await this.assetRepository.detectOfflineExternalAssets(
 -      library.id,
 -      createLibraryMatcher(library),
 -    );
--
++      const affectedAssetCount = await this.assetRepository.detectOfflineExternalAssets(
++        library.id,
++        createLibraryMatcher(library),
++      );
+ 
 -    this.logger.log(
 -      `${affectedAssetCount} asset(s) out of ${assetCount} were offlined due to import paths and/or exclusion pattern(s) in library ${library.id}`,
 -    );
--
++      this.logger.log(
++        `${affectedAssetCount} asset(s) out of ${assetCount} were offlined due to import paths and/or exclusion pattern(s) in library ${library.id}`,
++      );
+ 
 -    if (affectedAssetCount === assetCount) {
 -      return JobStatus.Success;
--    }
--
-+    // Existing entries are retained even when import paths or exclusion rules change.
-     this.logger.log(`Scanning library ${library.id} for assets missing from disk...`);
++      if (affectedAssetCount === assetCount) {
++        return JobStatus.Success;
++      }
+     }
  
-     let count = 0;
+     this.logger.log(`Scanning library ${library.id} for assets missing from disk...`);
 diff --git a/server/src/services/asset.service.ts b/server/src/services/asset.service.ts
 --- a/server/src/services/asset.service.ts
 +++ b/server/src/services/asset.service.ts
-@@ -1,6 +1,5 @@
- import { BadRequestException, Injectable } from '@nestjs/common';
- import { isUndefined, omitBy } from 'lodash-es';
--import { DateTime, Duration } from 'luxon';
- import type { AssetFile } from 'src/database.js';
- import { OnJob } from 'src/decorators.js';
- import { AssetResponseDto, SanitizedAssetResponseDto, mapAsset } from 'src/dtos/asset-response.dto.js';
-@@ -278,22 +277,8 @@
- 
+@@ -279,6 +279,11 @@
    @OnJob({ name: JobName.AssetDeleteCheck, queue: QueueName.BackgroundTask })
    async handleAssetDeletionCheck(): Promise<JobStatus> {
--    const config = await this.getConfig({ withCache: false });
--    const trashedDays = config.trash.enabled ? config.trash.days : 0;
--    const trashedBefore = DateTime.now()
--      .minus(Duration.fromObject({ days: trashedDays }))
--      .toJSDate();
--
--    let count = 0;
--    for await (const assets of batched(this.assetJobRepository.streamForDeletedJob(trashedBefore))) {
--      await this.jobRepository.queueAll(
--        assets.map(({ id }) => ({ name: JobName.AssetDelete, data: { id, deleteOnDisk: true } })),
--      );
--      count += assets.length;
--    }
--    if (count > 0) {
--      this.logger.log(`Automatically queued ${count} expired trash asset(s) for deletion`);
--    }
-+    // Expiration is disabled; explicit user deletion uses the existing trash service.
-+    this.logger.debug('Automatic trash expiration disabled');
- 
-     return JobStatus.Success;
-   }
+     const config = await this.getConfig({ withCache: false });
++    if (config.library.protectExistingAssets !== false) {
++      return JobStatus.Success;
++    }
++
++
+     const trashedDays = config.trash.enabled ? config.trash.days : 0;
+     const trashedBefore = DateTime.now()
+       .minus(Duration.fromObject({ days: trashedDays }))
 diff --git a/server/src/services/library.service.spec.ts b/server/src/services/library.service.spec.ts
 --- a/server/src/services/library.service.spec.ts
 +++ b/server/src/services/library.service.spec.ts
-@@ -273,35 +273,28 @@
+@@ -273,7 +273,31 @@
    });
  
    describe('handleQueueSyncAssets', () => {
--    it('should offline assets outside the import paths or covered by an exclusion pattern', async () => {
-+    it('should retain assets outside changed import paths and exclusion patterns', async () => {
-       const library = factory.library({ importPaths: ['/import/'], exclusionPatterns: ['**/raw/**'] });
--      const asset = AssetFactory.create({ libraryId: library.id, originalPath: '/import/photo.jpg' });
--
--      mocks.library.get.mockResolvedValue(library);
--      mocks.asset.getLibraryAssetCount.mockResolvedValue(3);
--      mocks.asset.detectOfflineExternalAssets.mockResolvedValue(2);
--      mocks.library.streamAssetIds.mockReturnValue(makeStream([asset]));
--
--      await expect(sut.handleQueueSyncAssets({ id: library.id })).resolves.toBe(JobStatus.Success);
--
--      expect(mocks.asset.detectOfflineExternalAssets).toHaveBeenCalledWith(library.id, expect.any(Function));
--      const [, isInLibrary] = mocks.asset.detectOfflineExternalAssets.mock.calls[0];
--      expect(isInLibrary('/import/photo.jpg')).toBe(true);
--      expect(isInLibrary('/elsewhere/photo.jpg')).toBe(false);
--      expect(isInLibrary('/import/RAW/photo.jpg')).toBe(false);
--    });
--
--    it('should not queue asset sync when every asset was offlined', async () => {
--      const library = factory.library({ importPaths: ['/import/'] });
++    it('should retain excluded assets by default and continue checking existing assets', async () => {
++      const library = factory.library({ importPaths: ['/import/'], exclusionPatterns: ['**/raw/**'] });
 +      const asset = AssetFactory.create({ libraryId: library.id, originalPath: '/elsewhere/photo.jpg' });
- 
-       mocks.library.get.mockResolvedValue(library);
-       mocks.asset.getLibraryAssetCount.mockResolvedValue(1);
--      mocks.asset.detectOfflineExternalAssets.mockResolvedValue(1);
++      mocks.library.get.mockResolvedValue(library);
++      mocks.asset.getLibraryAssetCount.mockResolvedValue(1);
 +      mocks.library.streamAssetIds.mockReturnValue(makeStream([asset]));
- 
-       await expect(sut.handleQueueSyncAssets({ id: library.id })).resolves.toBe(JobStatus.Success);
- 
--      expect(mocks.library.streamAssetIds).not.toHaveBeenCalled();
--      expect(mocks.job.queue).not.toHaveBeenCalled();
++
++      await expect(sut.handleQueueSyncAssets({ id: library.id })).resolves.toBe(JobStatus.Success);
++
 +      expect(mocks.asset.detectOfflineExternalAssets).not.toHaveBeenCalled();
 +      expect(mocks.job.queue).toHaveBeenCalledWith({
 +        name: JobName.LibrarySyncAssets,
@@ -160,120 +170,181 @@ diff --git a/server/src/services/library.service.spec.ts b/server/src/services/l
 +          totalAssets: 1,
 +        },
 +      });
++    });
++
+     it('should offline assets outside the import paths or covered by an exclusion pattern', async () => {
++      mocks.systemMetadata.get.mockResolvedValue({ library: { protectExistingAssets: false } });
+       const library = factory.library({ importPaths: ['/import/'], exclusionPatterns: ['**/raw/**'] });
+       const asset = AssetFactory.create({ libraryId: library.id, originalPath: '/import/photo.jpg' });
+ 
+@@ -292,6 +316,7 @@
      });
  
-     it('should skip an empty library', async () => {
-@@ -347,8 +340,22 @@
+     it('should not queue asset sync when every asset was offlined', async () => {
++      mocks.systemMetadata.get.mockResolvedValue({ library: { protectExistingAssets: false } });
+       const library = factory.library({ importPaths: ['/import/'] });
+ 
+       mocks.library.get.mockResolvedValue(library);
+@@ -347,8 +372,50 @@
      });
    });
  
 +  describe('handleAssetRemoval', () => {
-+    it('should retain an existing asset after a watcher unlink job', async () => {
++    it.each([undefined, true, false])('handles watcher unlink with protection %s', async (protectExistingAssets) => {
 +      const asset = AssetFactory.create({ libraryId: 'library-id', isExternal: true });
 +      mocks.asset.getByLibraryIdAndOriginalPath.mockResolvedValue(asset);
++      if (protectExistingAssets !== undefined) {
++        mocks.systemMetadata.get.mockResolvedValue({ library: { protectExistingAssets } });
++      }
 +
 +      await expect(
 +        sut.handleAssetRemoval({ libraryId: 'library-id', paths: [asset.originalPath] }),
 +      ).resolves.toBe(JobStatus.Success);
 +
-+      expect(mocks.asset.remove).not.toHaveBeenCalled();
-+      expect(mocks.asset.updateAll).not.toHaveBeenCalled();
++      if (protectExistingAssets === false) {
++        expect(mocks.asset.remove).toHaveBeenCalledWith(asset);
++      } else {
++        expect(mocks.asset.remove).not.toHaveBeenCalled();
++        expect(mocks.asset.updateAll).not.toHaveBeenCalled();
++      }
 +    });
 +  });
 +
    describe('handleSyncAssets', () => {
--    it('should offline assets no longer on disk', async () => {
-+    it('should retain assets no longer on disk', async () => {
++    it.each(['ENOENT', 'EACCES', 'EIO'])('retains existing assets by default on %s', async (code) => {
++      const asset = AssetFactory.create({ libraryId: 'library-id', isExternal: true });
++      mocks.assetJob.getForSyncAssets.mockResolvedValue([asset]);
++      mocks.storage.stat.mockRejectedValue(new Error(code));
++
++      await expect(
++        sut.handleSyncAssets({
++          assetIds: [asset.id],
++          libraryId: newUuid(),
++          importPaths: ['/'],
++          exclusionPatterns: [],
++          totalAssets: 1,
++          progressCounter: 0,
++        }),
++      ).resolves.toBe(JobStatus.Success);
++
++      expect(mocks.asset.updateAll).not.toHaveBeenCalled();
++      expect(mocks.asset.remove).not.toHaveBeenCalled();
++    });
++
+     it('should offline assets no longer on disk', async () => {
++      mocks.systemMetadata.get.mockResolvedValue({ library: { protectExistingAssets: false } });
        const asset = AssetFactory.create({ libraryId: 'library-id', isExternal: true });
        const mockAssetJob: ILibraryBulkIdsJob = {
          assetIds: [asset.id],
-@@ -364,13 +371,11 @@
- 
-       await expect(sut.handleSyncAssets(mockAssetJob)).resolves.toBe(JobStatus.Success);
- 
--      expect(mocks.asset.updateAll).toHaveBeenCalledWith([asset.id], {
--        isOffline: true,
--        deletedAt: expect.anything(),
--      });
-+      expect(mocks.asset.updateAll).not.toHaveBeenCalled();
-+      expect(mocks.asset.remove).not.toHaveBeenCalled();
+@@ -371,6 +438,7 @@
      });
  
--    it('should set assets deleted from disk as offline', async () => {
-+    it('should retain assets when a storage read fails', async () => {
+     it('should set assets deleted from disk as offline', async () => {
++      mocks.systemMetadata.get.mockResolvedValue({ library: { protectExistingAssets: false } });
        const asset = AssetFactory.create({ libraryId: 'library-id', isExternal: true });
        const mockAssetJob: ILibraryBulkIdsJob = {
          assetIds: [asset.id],
-@@ -386,10 +391,8 @@
- 
-       await expect(sut.handleSyncAssets(mockAssetJob)).resolves.toBe(JobStatus.Success);
- 
--      expect(mocks.asset.updateAll).toHaveBeenCalledWith([asset.id], {
--        isOffline: true,
--        deletedAt: expect.anything(),
--      });
-+      expect(mocks.asset.updateAll).not.toHaveBeenCalled();
-+      expect(mocks.asset.remove).not.toHaveBeenCalled();
-     });
- 
-     it('should do nothing with offline assets deleted from disk', async () => {
 diff --git a/server/src/services/asset.service.spec.ts b/server/src/services/asset.service.spec.ts
 --- a/server/src/services/asset.service.spec.ts
 +++ b/server/src/services/asset.service.spec.ts
-@@ -1,5 +1,4 @@
- import { BadRequestException } from '@nestjs/common';
--import { DateTime } from 'luxon';
- import { AssetJobName, AssetStatsResponseDto } from 'src/dtos/asset.dto.js';
- import { AssetEditAction } from 'src/dtos/editing.dto.js';
- import {
-@@ -534,40 +533,18 @@
+@@ -534,6 +534,22 @@
    });
  
    describe('handleAssetDeletionCheck', () => {
--    beforeAll(() => {
--      vi.useFakeTimers();
--    });
--
--    afterAll(() => {
--      vi.useRealTimers();
--    });
--
--    it('should immediately queue assets for deletion if trash is disabled', async () => {
--      const asset = AssetFactory.create();
--
--      mocks.assetJob.streamForDeletedJob.mockReturnValue(makeStream([asset]));
--      mocks.systemMetadata.get.mockResolvedValue({ trash: { enabled: false } });
--
--      await expect(sut.handleAssetDeletionCheck()).resolves.toBe(JobStatus.Success);
--
--      expect(mocks.assetJob.streamForDeletedJob).toHaveBeenCalledWith(new Date());
--      expect(mocks.job.queueAll).toHaveBeenCalledWith([
--        { name: JobName.AssetDelete, data: { id: asset.id, deleteOnDisk: true } },
--      ]);
--    });
--
--    it('should queue assets for deletion after trash duration', async () => {
-+    it.each([
-+      { enabled: false, days: 0 },
-+      { enabled: true, days: 7 },
-+    ])('should not automatically delete expired assets with trash settings %j', async (trash) => {
++    it.each([true, false])('does not expire trash with protection on and trash enabled=%s', async (enabled) => {
++      mocks.systemMetadata.get.mockResolvedValue({ library: { protectExistingAssets: true }, trash: { enabled } });
++      mocks.assetJob.streamForDeletedJob.mockReturnValue(makeStream([AssetFactory.create()]));
++
++      await expect(sut.handleAssetDeletionCheck()).resolves.toBe(JobStatus.Success);
++
++      expect(mocks.assetJob.streamForDeletedJob).not.toHaveBeenCalled();
++      expect(mocks.job.queueAll).not.toHaveBeenCalled();
++    });
++
++    it('does not expire trash with the default configuration', async () => {
++      await expect(sut.handleAssetDeletionCheck()).resolves.toBe(JobStatus.Success);
++      expect(mocks.assetJob.streamForDeletedJob).not.toHaveBeenCalled();
++      expect(mocks.job.queueAll).not.toHaveBeenCalled();
++    });
++
+     beforeAll(() => {
+       vi.useFakeTimers();
+     });
+@@ -546,7 +562,7 @@
        const asset = AssetFactory.create();
--
+ 
        mocks.assetJob.streamForDeletedJob.mockReturnValue(makeStream([asset]));
--      mocks.systemMetadata.get.mockResolvedValue({ trash: { enabled: true, days: 7 } });
-+      mocks.systemMetadata.get.mockResolvedValue({ trash });
+-      mocks.systemMetadata.get.mockResolvedValue({ trash: { enabled: false } });
++      mocks.systemMetadata.get.mockResolvedValue({ library: { protectExistingAssets: false }, trash: { enabled: false } });
  
        await expect(sut.handleAssetDeletionCheck()).resolves.toBe(JobStatus.Success);
  
--      expect(mocks.assetJob.streamForDeletedJob).toHaveBeenCalledWith(DateTime.now().minus({ days: 7 }).toJSDate());
--      expect(mocks.job.queueAll).toHaveBeenCalledWith([
--        { name: JobName.AssetDelete, data: { id: asset.id, deleteOnDisk: true } },
--      ]);
-+      expect(mocks.assetJob.streamForDeletedJob).not.toHaveBeenCalled();
-+      expect(mocks.job.queueAll).not.toHaveBeenCalled();
-     });
-   });
+@@ -560,7 +576,10 @@
+       const asset = AssetFactory.create();
  
+       mocks.assetJob.streamForDeletedJob.mockReturnValue(makeStream([asset]));
+-      mocks.systemMetadata.get.mockResolvedValue({ trash: { enabled: true, days: 7 } });
++      mocks.systemMetadata.get.mockResolvedValue({
++        library: { protectExistingAssets: false },
++        trash: { enabled: true, days: 7 },
++      });
+ 
+       await expect(sut.handleAssetDeletionCheck()).resolves.toBe(JobStatus.Success);
+ 
+diff --git a/packages/sdk/src/fetch-client.ts b/packages/sdk/src/fetch-client.ts
+--- a/packages/sdk/src/fetch-client.ts
++++ b/packages/sdk/src/fetch-client.ts
+@@ -193,6 +193,8 @@
+     enabled: boolean;
+ };
+ export type AdminConfigLibraryDto = {
++    /** Prevent automatic library removal and trash expiration */
++    protectExistingAssets: boolean;
+     scan: AdminConfigLibraryScanDto;
+     watch: AdminConfigLibraryWatchDto;
+ };
+diff --git a/web/src/routes/admin/system-settings/LibrarySettings.svelte b/web/src/routes/admin/system-settings/LibrarySettings.svelte
+--- a/web/src/routes/admin/system-settings/LibrarySettings.svelte
++++ b/web/src/routes/admin/system-settings/LibrarySettings.svelte
+@@ -32,6 +32,14 @@
+   <div in:fade={{ duration: 500 }}>
+     <form autocomplete="off" onsubmit={(event) => event.preventDefault()}>
+       <div class="ms-4 mt-4 flex flex-col gap-4">
++        <SettingSwitch
++          title={$t('admin.library_protect_existing_assets')}
++          subtitle={$t('admin.library_protect_existing_assets_description')}
++          {disabled}
++          bind:checked={configToEdit.library.protectExistingAssets}
++          isEdited={configToEdit.library.protectExistingAssets !== config.library.protectExistingAssets}
++        />
++
+         <SettingAccordion
+           key="library-watching"
+           title={$t('admin.library_watching_settings')}
+diff --git a/i18n/en.json b/i18n/en.json
+--- a/i18n/en.json
++++ b/i18n/en.json
+@@ -143,6 +143,8 @@
+     "library_deleted": "Library deleted",
+     "library_details": "Library details",
+     "library_folder_description": "Specify a folder to import. This folder, including subfolders, will be scanned for images and videos.",
++    "library_protect_existing_assets": "Protect existing assets",
++    "library_protect_existing_assets_description": "Prevents automatic removal of missing or excluded external library assets and automatic trash expiration for all assets. Manual deletion remains available. Turning this off restores standard Immich behavior.",
+     "library_remove_exclusion_pattern_prompt": "Are you sure you want to remove this exclusion pattern?",
+     "library_remove_folder_prompt": "Are you sure you want to remove this import folder?",
+     "library_scanning": "Periodic Scanning",
+diff --git a/i18n/de.json b/i18n/de.json
+--- a/i18n/de.json
++++ b/i18n/de.json
+@@ -137,6 +137,8 @@
+     "library_deleted": "Bibliothek gelöscht",
+     "library_details": "Bibliotheksdetails",
+     "library_folder_description": "Spezifiziere einen Ordner zum Importieren. Dieser Ordner wird einschließlich aller Unterordner nach Bildern und Videos durchsucht.",
++    "library_protect_existing_assets": "Vorhandene Medien schützen",
++    "library_protect_existing_assets_description": "Verhindert das automatische Entfernen fehlender oder ausgeschlossener Medien externer Bibliotheken und das automatische Leeren des Papierkorbs für alle Medien. Manuelles Löschen bleibt möglich. Beim Ausschalten gilt wieder das normale Immich-Verhalten.",
+     "library_remove_exclusion_pattern_prompt": "Bist du sicher, dass du dieses Ausschlussmuster entfernen möchtest?",
+     "library_remove_folder_prompt": "Bist du sicher, dass du diesen Import-Ordner entfernen möchtest?",
+     "library_scanning": "Periodisches Scannen",
 IMMICH_PATCH
 git apply --check "$patch_file"
 git apply "$patch_file"
