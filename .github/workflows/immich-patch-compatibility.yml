@@ -95,7 +95,7 @@ jobs:
           pnpm --filter @immich/sdk --filter @immich/plugin-sdk --filter immich build
       - name: Run patched regression tests
         working-directory: upstream-immich/server
-        run: pnpm run test --run src/services/library.service.spec.ts src/services/asset.service.spec.ts src/services/trash.service.spec.ts
+        run: pnpm run test --run src/services/library.service.spec.ts src/services/asset.service.spec.ts src/services/trash.service.spec.ts src/services/system-config.service.spec.ts
       - name: Build patched web administration
         working-directory: upstream-immich
         run: |
