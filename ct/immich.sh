@@ -4,12 +4,6 @@ RELEASE="v3.4.2"
 readonly IMMICH_PATCH_TARGET="$RELEASE"
 # Set the existing Community Scripts source internally, before loading the engine.
 export COMMUNITY_SCRIPTS_URL="https://raw.githubusercontent.com/Tooelite/immich-community-installer/main"
-IMMICH_PATCH_GATE="$(curl -fsSL --retry 2 --connect-timeout 10 --max-time 60 "${COMMUNITY_SCRIPTS_URL%/}/patches/immich/release-gate.sh")" || exit 1
-[[ -n "$IMMICH_PATCH_GATE" ]] || { echo 'Immich patch gate is empty; refusing to continue.' >&2; exit 1; }
-IMMICH_PATCH_CONTENT="$(bash -c "$IMMICH_PATCH_GATE" -- "$IMMICH_PATCH_TARGET" "$COMMUNITY_SCRIPTS_URL")" || exit 1
-[[ -n "$IMMICH_PATCH_CONTENT" ]] || { echo 'No verified Immich patch; refusing to continue.' >&2; exit 1; }
-readonly IMMICH_PATCH_CONTENT
-unset IMMICH_PATCH_GATE
 
 _cs_boot="${COMMUNITY_SCRIPTS_CORE_DIR:-$(dirname "${BASH_SOURCE[0]}")/../../core}/core/build.func"
 source "$_cs_boot" 2>/dev/null || source <(curl -fsSL "${COMMUNITY_SCRIPTS_CORE_URL:-https://raw.githubusercontent.com/community-scripts/core/main}/core/build.func")
@@ -33,6 +27,25 @@ header_info "$APP"
 variables
 color
 catch_errors
+msg_warn "Modified Community Scripts installer: Tooelite/immich-community-installer"
+msg_info "Verifying approved Immich ${IMMICH_PATCH_TARGET} protection patch"
+if ! IMMICH_PATCH_GATE="$(curl -fsSL --retry 2 --connect-timeout 10 --max-time 60 "${COMMUNITY_SCRIPTS_URL%/}/patches/immich/release-gate.sh" 2>/dev/null)" || [[ -z "$IMMICH_PATCH_GATE" ]]; then
+  msg_error "Immich patch gate unavailable; installation/update blocked"
+  exit 1
+fi
+IMMICH_PATCH_ERROR="$(mktemp)" || { msg_error "Cannot create patch verification log"; exit 1; }
+if ! IMMICH_PATCH_CONTENT="$(bash -c "$IMMICH_PATCH_GATE" -- "$IMMICH_PATCH_TARGET" "$COMMUNITY_SCRIPTS_URL" 2>"$IMMICH_PATCH_ERROR")" || [[ -z "$IMMICH_PATCH_CONTENT" ]]; then
+  msg_error "Immich ${IMMICH_PATCH_TARGET} patch verification failed; installation/update blocked"
+  if [[ -s "$IMMICH_PATCH_ERROR" ]]; then
+    msg_error "$(cat "$IMMICH_PATCH_ERROR")"
+  fi
+  rm -f "$IMMICH_PATCH_ERROR"
+  exit 1
+fi
+rm -f "$IMMICH_PATCH_ERROR"
+readonly IMMICH_PATCH_CONTENT
+unset IMMICH_PATCH_GATE IMMICH_PATCH_ERROR
+msg_ok "Verified approved Immich ${IMMICH_PATCH_TARGET} protection patch"
 
 function update_script() {
   if [[ -n "${var_appversion:-}" && "${var_appversion#v}" != "${IMMICH_PATCH_TARGET#v}" ]]; then
@@ -40,6 +53,7 @@ function update_script() {
     exit 1
   fi
   header_info
+  msg_warn "Modified Community Scripts installer: Tooelite/immich-community-installer"
   check_container_storage
   check_container_resources
   if [[ ! -d /opt/immich ]]; then
@@ -151,10 +165,13 @@ EOF
 
     setup_uv
     CLEAN_INSTALL=1 fetch_and_deploy_gh_release "Immich" "immich-app/immich" "tarball" "${RELEASE}" "$SRC_DIR"
-    if ! bash -c "$IMMICH_PATCH_CONTENT" -- "$IMMICH_PATCH_TARGET" "$SRC_DIR"; then
+    msg_info "Applying Immich ${IMMICH_PATCH_TARGET} manual deletion protection patch"
+    if ! $STD bash -c "$IMMICH_PATCH_CONTENT" -- "$IMMICH_PATCH_TARGET" "$SRC_DIR"; then
       msg_error "Immich patch failed; refusing to build or deploy unpatched code."
       exit 1
     fi
+    msg_ok "Applied Immich ${IMMICH_PATCH_TARGET} manual deletion protection patch"
+    msg_warn "Protection defaults to enabled; configure it in Administration > External Library"
 
     # An interrupted update leaves app/ empty, so there may be no immich-admin to call.
     if [[ "$PREV_IMMICH" > "2.5.1" && -x /opt/immich/app/bin/immich-admin ]]; then
