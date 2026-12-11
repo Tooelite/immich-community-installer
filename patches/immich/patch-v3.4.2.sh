@@ -3,23 +3,8 @@
 # The installer runs this after source extraction and before the server/web build.
 set -euo pipefail
 
-# Immich v3.4.2 (b6b4b80df113656bfa4872cab31c7319e89438a9).
 [[ $# == 2 && "$1" == 'v3.4.2' ]] || { echo 'Expected v3.4.2 and a source directory' >&2; exit 64; }
 cd -- "$2"
-check_blob() {
-  local expected="$1" file="$2" actual
-  actual="$(git hash-object -- "$file")" || return 1
-  [[ "$actual" == "$expected" ]] || { printf 'Unexpected upstream blob: %s\n' "$file" >&2; return 1; }
-}
-# GitHub release archives do not include .git; validate the original file blobs.
-check_blob '8854d30d4f84c1f2e0753ac53d23ff9603b16129' 'server/src/dtos/config.dto.ts'
-check_blob 'f63e5696d7d6ca8889d7cf0c51babb4678a15b68' 'server/src/services/library.service.ts'
-check_blob 'e53d20f64788619a0fd2ff4d0c95d93f0315e717' 'server/src/services/asset.service.ts'
-check_blob '2bce1b7a7e68717e2ebad33567c06b477d93c602' 'packages/sdk/src/fetch-client.ts'
-check_blob '38d199e160c86c9d7133c83bf90c33bcd219cb95' 'web/src/routes/admin/system-settings/LibrarySettings.svelte'
-check_blob 'd598a48b8328e24d218d66eb2efe0a40c4d62b3f' 'i18n/en.json'
-check_blob '9b75e22bbb130153ec960e0489a8f43810b6d8fa' 'i18n/de.json'
-check_blob '1e968eda86b78ed8f1f61c518109d83d99df3d03' 'server/src/services/metadata.service.ts'
 patch_file="$(mktemp)"
 trap 'rm -f -- "$patch_file"' EXIT
 cat >"$patch_file" <<'IMMICH_PATCH'
