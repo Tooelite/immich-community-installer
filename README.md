@@ -16,6 +16,10 @@ In the Immich administration interface, open **Administration → Settings → E
 
 The additional **Protect existing assets** switch is enabled by default. Change it and click **Save** to configure the behavior. Library watching and periodic scanning remain independently configurable.
 
+![Immich administration – External Library settings with Protect existing assets enabled](.github/assets/immich-protection-en.webp)
+
+*The enabled protection switch in the English Immich administration interface.*
+
 | Operation | Protection enabled | Protection disabled |
 | --- | --- | --- |
 | Existing external file is missing or inaccessible during a scan | Retain its asset record | Standard Immich behavior |
