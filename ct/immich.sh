@@ -1,4 +1,11 @@
 #!/usr/bin/env bash
+# Select the upstream release before checking its patch approval.
+RELEASE="v3.4.2"
+readonly RELEASE
+# bash -c has no checkout path for the core to infer its origin from.
+# Set the scripts origin before bootstrap; keep the upstream core unchanged.
+export COMMUNITY_SCRIPTS_URL="https://raw.githubusercontent.com/Tooelite/immich-community-installer/main"
+
 _cs_boot="${COMMUNITY_SCRIPTS_CORE_DIR:-$(dirname "${BASH_SOURCE[0]}")/../../core}/core/build.func"
 source "$_cs_boot" 2>/dev/null || source <(curl -fsSL "${COMMUNITY_SCRIPTS_CORE_URL:-https://raw.githubusercontent.com/community-scripts/core/main}/core/build.func")
 # Copyright (c) 2021-2026 community-scripts ORG
@@ -21,9 +28,20 @@ header_info "$APP"
 variables
 color
 catch_errors
+msg_warn "$(_cs_scripts_ref_line)"
+# Check approval before start() can create a container or run an update.
+if ! IMMICH_PATCH_HELPER="$(_cs_fetch_text "patches/immich/release-gate.sh")" || [[ -z "$IMMICH_PATCH_HELPER" ]]; then
+  msg_error "Immich patch helper unavailable"
+  exit 1
+fi
+source /dev/stdin <<<"$IMMICH_PATCH_HELPER"
+unset IMMICH_PATCH_HELPER
+immich_prepare_patch "$RELEASE" || exit 1
 
 function update_script() {
+  immich_check_release "$RELEASE" || exit 1
   header_info
+  msg_warn "$(_cs_scripts_ref_line)"
   check_container_storage
   check_container_resources
   if [[ ! -d /opt/immich ]]; then
@@ -36,6 +54,31 @@ function update_script() {
     msg_error "Please visit https://github.com/community-scripts/ProxmoxVE/discussions/7726 for details."
     echo "${TAB3}  If you have upgraded your LXC to Trixie and you still see this message, please open an Issue in the Community-Scripts repo."
     exit
+  fi
+
+  # Check the release and patch digest before changing packages or stopping services.
+  # The core's pending marker handles interrupted deployments, including patch-only updates.
+  local update_required=0 check_rc installed
+  if check_for_gh_release "Immich" "immich-app/immich" "$RELEASE" "each release is tested individually before the version is updated"; then
+    update_required=1
+  else
+    check_rc=$?
+    installed="$(cat ~/.immich 2>/dev/null || true)"
+    if [[ "$check_rc" != 1 || "${installed#v}" != "${RELEASE#v}" || -e ~/.immich.pending ]]; then
+      msg_error "Immich release check failed; update aborted"
+      exit 1
+    fi
+    if [[ "$(cat ~/.immich_patch_sha256 2>/dev/null || true)" != "$IMMICH_PATCH_SHA256" ]]; then
+      msg_custom "ℹ️" "$YW" "Immich patch update available"
+      update_required=1
+    fi
+  fi
+  if ((update_required)); then
+    PREV_IMMICH="${CS_PREVIOUS_VERSION:-$(cat ~/.immich 2>/dev/null || true)}"
+    SRC_DIR="/opt/${APP}/source"
+    # This directory holds build sources, not the running app. Validate before APT changes.
+    FORCE_UPDATE=1 CLEAN_INSTALL=1 fetch_and_deploy_gh_release "Immich" "immich-app/immich" "tarball" "$RELEASE" "$SRC_DIR"
+    immich_apply_patch "$RELEASE" "$SRC_DIR" || exit 1
   fi
 
   if ! grep -qsE '^[[:space:]]*Suites:.*(^|[[:space:]])testing([[:space:]]|$)' /etc/apt/sources.list.d/*.sources; then
@@ -80,7 +123,6 @@ EOF
   fi
 
   cd /tmp
-  RELEASE="v3.4.2"
   if [[ -f ~/.intel_version ]]; then
     INTEL_SRC="https://raw.githubusercontent.com/immich-app/immich/${RELEASE}/machine-learning"
     curl -fsSL "${INTEL_SRC}/scripts/install-intel-runtime.sh" -o ./intel-runtime 2>/dev/null ||
@@ -121,21 +163,17 @@ EOF
     msg_ok "Restored geodata/countryInfo.txt"
   fi
 
-  if check_for_gh_release "Immich" "immich-app/immich" "${RELEASE}" "each release is tested individually before the version is updated. Please do not open issues for this"; then
+  if ((update_required)); then
     msg_warn "The update takes 5-15 minutes, do not interrupt it"
     fetch_prebuilt_libs
-    PREV_IMMICH="${CS_PREVIOUS_VERSION:-$(cat ~/.immich)}"
     INSTALL_DIR="/opt/${APP}"
     UPLOAD_DIR="$(sed -n '/^IMMICH_MEDIA_LOCATION/s/[^=]*=//p' /opt/immich/.env)"
-    SRC_DIR="${INSTALL_DIR}/source"
     APP_DIR="${INSTALL_DIR}/app"
     PLUGIN_DIR="${APP_DIR}/plugins/immich-plugin-core"
     ML_DIR="${APP_DIR}/machine-learning"
     GEO_DIR="${INSTALL_DIR}/geodata"
 
     setup_uv
-    CLEAN_INSTALL=1 fetch_and_deploy_gh_release "Immich" "immich-app/immich" "tarball" "${RELEASE}" "$SRC_DIR"
-
     # An interrupted update leaves app/ empty, so there may be no immich-admin to call.
     if [[ "$PREV_IMMICH" > "2.5.1" && -x /opt/immich/app/bin/immich-admin ]]; then
       msg_info "Enabling Maintenance Mode"
@@ -429,6 +467,12 @@ EOF
     fi
     systemctl restart immich-ml immich-web
     [[ -f /etc/systemd/system/immich-proxy.service ]] && systemctl restart immich-proxy
+    # Only migrate an entrypoint which still points elsewhere.
+    if ! grep -Fxq "export COMMUNITY_SCRIPTS_URL=\"$COMMUNITY_SCRIPTS_URL\"" /usr/bin/update; then
+      write_update_entrypoint "immich" "immich" "$COMMUNITY_SCRIPTS_URL"
+    fi
+    # Record the patch only after the new services have started.
+    printf '%s\n' "$IMMICH_PATCH_SHA256" >~/.immich_patch_sha256
     msg_ok "Updated successfully!"
   fi
   exit
@@ -496,6 +540,8 @@ function install_prebuilt_libs() {
 }
 
 start
+# Settings loaded by the host menu can override var_appversion.
+immich_check_release "$RELEASE" || exit 1
 build_container
 description
 
