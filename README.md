@@ -1,16 +1,45 @@
 # Immich Community Installer
 
-Fork of [Community Scripts — Proxmox VE](https://github.com/community-scripts/ProxmoxVE). Adds deletion protection to native Immich LXC installations.
+**Native Immich on Proxmox VE with protection against automatic asset removal and optional read-only SSHFS libraries.**
 
-## Protection
+This fork of [Community Scripts — Proxmox VE](https://github.com/community-scripts/ProxmoxVE) is intended for installations that keep their original photos and videos on separate storage and use Immich to index, organize and view them. It builds Immich in an LXC without Docker, using the upstream installer and a release-specific source patch.
 
-Enable or disable **Protect existing assets** in Administration → Settings → External Library. Enabled by default.
+## Why protect existing assets?
 
-- Keeps external library entries when originals are missing, inaccessible or excluded, including watcher unlink events.
-- Keeps original video entries when motion photo extraction replaces a link.
-- Disables scheduled trash expiration for all assets. Manual deletion, restoration and trash emptying remain available.
+A temporarily unavailable storage server, disconnected network mount or changed library exclusion pattern must not be mistaken for an intentional decision to delete photos from Immich. Read-only storage protects the original files from writes through that mount, but does not by itself protect their database entries, album membership or associated information.
 
-With protection disabled, Immich uses its normal deletion behavior. Missing files may remain visible until manual cleanup; renamed files may be imported again. The setting does not cancel already queued deletion jobs.
+The fork adds a system-wide setting that retains existing asset records in these situations while keeping normal indexing and explicit user-controlled deletion available.
+
+## Protect existing assets
+
+In the Immich administration interface, open **Administration → Settings → External Library**.
+
+The additional **Protect existing assets** switch is enabled by default. Change it and click **Save** to configure the behavior. Library watching and periodic scanning remain independently configurable.
+
+| Operation | Protection enabled | Protection disabled |
+| --- | --- | --- |
+| Existing external file is missing or inaccessible during a scan | Retain its asset record | Standard Immich behavior |
+| File watcher reports an unlink event | Do not automatically remove the asset | Standard Immich behavior |
+| Import paths or exclusion patterns change | Retain existing asset records | Standard Immich behavior |
+| Scheduled trash expiration | Disabled for **all assets**, including uploads | Standard Immich behavior |
+| Motion photo extraction replaces an original video link | Retain the original video record; generated motion files may still be cleaned up | Standard Immich behavior |
+| Import new eligible media, scan libraries and process metadata | Available | Available |
+| Explicit deletion, trash restoration and manual trash emptying | Available | Available |
+
+### Recommended use with external storage
+
+Keep protection enabled, mount the original media read-only and add the mounted directory as an external library. Enable periodic scanning if new files should be discovered automatically. Library watching is optional and remains experimental; remote filesystem changes may not produce reliable watcher events.
+
+If the storage becomes temporarily unavailable, the patched automatic removal paths retain existing records rather than treating missing originals as intentional deletions. The original files must become accessible again before Immich can serve them.
+
+### Scope and limitations
+
+- The switch is not a backup or a general prohibition on deletion. Explicit deletion and library deletion remain available.
+- Scheduled trash expiration is disabled globally, not just for external libraries. Empty the trash manually when appropriate.
+- Missing files may remain visible until manual cleanup. Renamed or moved files may be imported again.
+- The setting does not cancel already queued deletion jobs or restore previously removed assets.
+- Turning protection off restores the standard Immich behavior.
+- The read-only SSHFS mount is a separate optional feature. Protection also works with other external library storage arrangements.
 
 ## Installation and updates
 
@@ -20,7 +49,15 @@ Run on the Proxmox VE host:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Tooelite/immich-community-installer/main/ct/immich.sh)"
 ```
 
-Use `update` inside the Immich container. Installation and updates check whether the installer fork is behind Community Scripts. If it is behind or the check fails, continuing requires explicit confirmation. The installer does not synchronize the fork.
+Use `update` inside the Immich container. The generated update entrypoint is intended to load this fork's Immich script while continuing to use the unchanged Community Scripts core. To inspect its configured origin without running an update:
+
+```bash
+cat "$(command -v update)"
+```
+
+The script URL should point to `https://raw.githubusercontent.com/Tooelite/immich-community-installer/main`.
+
+Installation and updates check whether the installer fork is behind Community Scripts. If it is behind or the check fails, continuing requires explicit confirmation. The installer does not synchronize the fork.
 
 For unprivileged Immich LXC installations, nesting must be enabled for Redis user namespacing. If the selected settings disable nesting, the installer asks to enable it or aborts before container creation.
 
@@ -90,7 +127,11 @@ Once the mount is active, add the path as an external library in Immich. There i
 
 ## Patches
 
-Each supported Immich release has a `patches/immich/X.Y.Z/patch.sh` file. The installer uses only the patch matching its selected release and aborts if it is missing or cannot be applied. Add new supported releases by adding the corresponding version directory and patch.
+The [Immich installer](ct/immich.sh) and [installation script](install/immich-install.sh) follow the upstream Community Scripts release selection. The fork does not maintain a separate Immich source repository or a modified Community Scripts core.
+
+Each supported Immich release has a `patches/immich/X.Y.Z/patch.sh` file. The installer uses only the patch matching its selected release and aborts if it is missing or cannot be applied. The source patch is checked before application and applied before building the server and web application.
+
+Current patch: [Immich v3.4.2](patches/immich/3.4.2/patch.sh). New releases require a corresponding version-specific patch reviewed against the upstream source.
 
 ---
 
