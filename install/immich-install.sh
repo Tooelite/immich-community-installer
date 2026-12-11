@@ -25,6 +25,14 @@ setting_up_container
 network_check
 update_os
 
+if [[ "${IMMICH_SSHFS:-0}" == "1" ]]; then
+  if [[ ! -c /dev/fuse ]]; then
+    msg_error "FUSE is not available in the container"
+    exit 1
+  fi
+  ensure_dependencies fuse3 sshfs openssh-client
+fi
+
 if is_debian && [[ "$(get_os_version_major)" -lt 13 ]]; then
   msg_error "Immich needs Debian 13: its build dependencies and Intel runtime packages are not available on Debian 12."
   exit 238

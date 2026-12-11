@@ -4,7 +4,7 @@ RELEASE="v3.4.2"
 readonly RELEASE
 # bash -c has no checkout path for the core to infer its origin from.
 # Set the scripts origin before bootstrap; keep the upstream core unchanged.
-export COMMUNITY_SCRIPTS_URL="https://raw.githubusercontent.com/Tooelite/immich-community-installer/main"
+export COMMUNITY_SCRIPTS_URL="${COMMUNITY_SCRIPTS_URL:-https://raw.githubusercontent.com/Tooelite/immich-community-installer/main}"
 
 _cs_boot="${COMMUNITY_SCRIPTS_CORE_DIR:-$(dirname "${BASH_SOURCE[0]}")/../../core}/core/build.func"
 source "$_cs_boot" 2>/dev/null || source <(curl -fsSL "${COMMUNITY_SCRIPTS_CORE_URL:-https://raw.githubusercontent.com/community-scripts/core/main}/core/build.func")
@@ -29,6 +29,84 @@ variables
 color
 catch_errors
 msg_warn "$(_cs_scripts_ref_line)"
+# Compare the fork with its parent before running the native installer or updater.
+immich_check_fork() {
+  local comparison behind
+  if ! comparison="$(_cs_curl_retry 'https://api.github.com/repos/community-scripts/ProxmoxVE/compare/main...Tooelite:main?per_page=1')" ||
+    ! behind="$(jq -er '.behind_by | select(type == "number" and . >= 0 and . == floor)' <<<"$comparison" 2>/dev/null)"; then
+    msg_warn "Could not check the installer fork against upstream"
+  elif ((behind == 0)); then
+    return 0
+  else
+    msg_warn "Installer fork is $behind commit(s) behind community-scripts/ProxmoxVE"
+  fi
+  prompt_confirm "Continue with the current installer fork?" "n"
+}
+
+# Collect mount details and prepare the key pair before creating the container.
+immich_sshfs_prepare() {
+  SSHFS_HOST="$(prompt_input "SSH storage hostname or IPv4 address" "")"
+  SSHFS_USER="$(prompt_input "SSH username" "")"
+  SSHFS_PATH="$(prompt_input "Remote library path" "")"
+  if [[ ! "$SSHFS_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ||
+    ! "$SSHFS_USER" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ||
+    ! "$SSHFS_PATH" =~ ^/[a-zA-Z0-9_./-]*$ ]]; then
+    msg_error "Enter a valid SSH host, user and absolute path without spaces"
+    return 1
+  fi
+
+  # Host-side staging is temporary; the LXC keeps its own key pair.
+  install -d -m 700 /run/immich-sshfs || return 1
+  SSHFS_KEY="/run/immich-sshfs/id_ed25519_immich"
+  if [[ ! -e "$SSHFS_KEY" && ! -L "$SSHFS_KEY" &&
+    ! -e "$SSHFS_KEY.pub" && ! -L "$SSHFS_KEY.pub" ]] &&
+    prompt_confirm "Generate a dedicated SSH key pair?" "n"; then
+    ssh-keygen -t ed25519 -N '' -f "$SSHFS_KEY" || return 1
+  fi
+  if [[ ! -f "$SSHFS_KEY" || ! -f "$SSHFS_KEY.pub" ]]; then
+    msg_error "Place both SSH key files at $SSHFS_KEY and $SSHFS_KEY.pub, then run the installer again"
+    return 1
+  fi
+  # The persistent mount needs a matching key pair usable without a passphrase.
+  local public_key
+  if ! public_key="$(ssh-keygen -y -P '' -f "$SSHFS_KEY" 2>/dev/null)" ||
+    [[ "$(awk '{print $1, $2}' <<<"$public_key")" != "$(awk 'NR == 1 {print $1, $2}' "$SSHFS_KEY.pub")" ]]; then
+    msg_error "Use a matching SSH key pair without a passphrase (private key mode 600)"
+    return 1
+  fi
+  ENABLE_FUSE="yes"
+  export IMMICH_SSHFS=1
+}
+
+# Transfer the key only to the finished LXC, not through the install environment.
+immich_sshfs_finish() {
+  local key="/root/.ssh/id_ed25519_immich" mountpoint="/mnt/immich-library"
+  local remote="$SSHFS_USER@$SSHFS_HOST" entry
+  pct exec "$CTID" -- test -s /root/.immich_patch_sha256 || return 1
+  pct exec "$CTID" -- test ! -e "$key" || return 1
+  pct exec "$CTID" -- test ! -e "$key.pub" || return 1
+  pct exec "$CTID" -- install -d -m 700 /root/.ssh || return 1
+  pct push "$CTID" "$SSHFS_KEY" "$key" --perms 0600 --user 0 --group 0 || return 1
+  pct push "$CTID" "$SSHFS_KEY.pub" "$key.pub" --perms 0644 --user 0 --group 0 || return 1
+  pct exec "$CTID" -- install -d -m 755 "$mountpoint" || return 1
+
+  # Verify the remote host key interactively; never disable host verification.
+  if MODE= mode= prompt_confirm "Copy the public SSH key to $remote (ssh-copy-id)?" "n"; then
+    lxc-attach -n "$CTID" -- ssh-copy-id -i "$key.pub" -o StrictHostKeyChecking=ask "$remote" </dev/tty ||
+      msg_warn "SSH key transfer failed; authorize the key manually"
+  fi
+
+  entry="$remote:$SSHFS_PATH $mountpoint fuse.sshfs ro,_netdev,nofail,allow_other,IdentityFile=$key,IdentitiesOnly=yes,BatchMode=yes,StrictHostKeyChecking=yes,ConnectTimeout=10 0 0"
+  pct exec "$CTID" -- bash -c 'printf "%s\n" "$1" >>/etc/fstab' -- "$entry" || return 1
+  pct exec "$CTID" -- systemctl daemon-reload || return 1
+  if pct exec "$CTID" -- mount "$mountpoint" && pct exec "$CTID" -- mountpoint -q "$mountpoint"; then
+    msg_ok "SSHFS mounted at $mountpoint"
+  else
+    msg_warn "SSHFS mount not active; authorize the key and verify the host key inside the LXC, then mount $mountpoint"
+  fi
+}
+
+immich_check_fork || exit 1
 # Require a matching patch before start() can create a container or run an update.
 if ! IMMICH_PATCH_HELPER="$(_cs_fetch_text "patches/immich/release-gate.sh")" || [[ -z "$IMMICH_PATCH_HELPER" ]]; then
   msg_error "Immich patch helper unavailable"
@@ -542,7 +620,15 @@ function install_prebuilt_libs() {
 start
 # Settings loaded by the host menu can override var_appversion.
 immich_check_release "$RELEASE" || exit 1
+export IMMICH_SSHFS=0
+# The core consumes ENABLE_FUSE when creating the LXC.
+if command -v pveversion >/dev/null 2>&1 && prompt_confirm "Enable SSHFS support for external libraries?" "n"; then
+  immich_sshfs_prepare || exit 1
+fi
 build_container
+if [[ "$IMMICH_SSHFS" == "1" ]]; then
+  immich_sshfs_finish || msg_warn "SSHFS setup incomplete; see the SSHFS section in the installer README"
+fi
 description
 
 msg_ok "Completed successfully!\n"
