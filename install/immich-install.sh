@@ -10,17 +10,30 @@ RELEASE="v3.4.2"
 readonly IMMICH_PATCH_TARGET="$RELEASE"
 # Set the existing Community Scripts source internally, before loading the engine.
 export COMMUNITY_SCRIPTS_URL="https://raw.githubusercontent.com/Tooelite/immich-community-installer/main"
-IMMICH_PATCH_GATE="$(curl -fsSL --retry 2 --connect-timeout 10 --max-time 60 "${COMMUNITY_SCRIPTS_URL%/}/patches/immich/release-gate.sh")" || exit 1
-[[ -n "$IMMICH_PATCH_GATE" ]] || { echo 'Immich patch gate is empty; refusing to continue.' >&2; exit 1; }
-IMMICH_PATCH_CONTENT="$(bash -c "$IMMICH_PATCH_GATE" -- "$IMMICH_PATCH_TARGET" "$COMMUNITY_SCRIPTS_URL")" || exit 1
-[[ -n "$IMMICH_PATCH_CONTENT" ]] || { echo 'No verified Immich patch; refusing to continue.' >&2; exit 1; }
-readonly IMMICH_PATCH_CONTENT
-unset IMMICH_PATCH_GATE
 
 source /dev/stdin <<<"$FUNCTIONS_FILE_PATH"
 color
 verb_ip6
 catch_errors
+msg_warn "Modified Community Scripts installer: Tooelite/immich-community-installer"
+msg_info "Verifying approved Immich ${IMMICH_PATCH_TARGET} protection patch"
+if ! IMMICH_PATCH_GATE="$(curl -fsSL --retry 2 --connect-timeout 10 --max-time 60 "${COMMUNITY_SCRIPTS_URL%/}/patches/immich/release-gate.sh" 2>/dev/null)" || [[ -z "$IMMICH_PATCH_GATE" ]]; then
+  msg_error "Immich patch gate unavailable; installation/update blocked"
+  exit 1
+fi
+IMMICH_PATCH_ERROR="$(mktemp)" || { msg_error "Cannot create patch verification log"; exit 1; }
+if ! IMMICH_PATCH_CONTENT="$(bash -c "$IMMICH_PATCH_GATE" -- "$IMMICH_PATCH_TARGET" "$COMMUNITY_SCRIPTS_URL" 2>"$IMMICH_PATCH_ERROR")" || [[ -z "$IMMICH_PATCH_CONTENT" ]]; then
+  msg_error "Immich ${IMMICH_PATCH_TARGET} patch verification failed; installation/update blocked"
+  if [[ -s "$IMMICH_PATCH_ERROR" ]]; then
+    msg_error "$(cat "$IMMICH_PATCH_ERROR")"
+  fi
+  rm -f "$IMMICH_PATCH_ERROR"
+  exit 1
+fi
+rm -f "$IMMICH_PATCH_ERROR"
+readonly IMMICH_PATCH_CONTENT
+unset IMMICH_PATCH_GATE IMMICH_PATCH_ERROR
+msg_ok "Verified approved Immich ${IMMICH_PATCH_TARGET} protection patch"
 if [[ -n "${var_appversion:-}" && "${var_appversion#v}" != "${IMMICH_PATCH_TARGET#v}" ]]; then
   msg_error "Immich version overrides are not supported by the patch gate."
   exit 1
@@ -266,10 +279,13 @@ echo "$BASE_REF" >~/.immich_base_image
 msg_ok "Deployed prebuilt image-processing libraries"
 
 fetch_and_deploy_gh_release "Immich" "immich-app/immich" "tarball" "${RELEASE}" "$SRC_DIR"
-if ! bash -c "$IMMICH_PATCH_CONTENT" -- "$IMMICH_PATCH_TARGET" "$SRC_DIR"; then
+msg_info "Applying Immich ${IMMICH_PATCH_TARGET} manual deletion protection patch"
+if ! $STD bash -c "$IMMICH_PATCH_CONTENT" -- "$IMMICH_PATCH_TARGET" "$SRC_DIR"; then
   msg_error "Immich patch failed; refusing to build or deploy unpatched code."
   exit 1
 fi
+msg_ok "Applied Immich ${IMMICH_PATCH_TARGET} manual deletion protection patch"
+msg_warn "Protection defaults to enabled; configure it in Administration > External Library"
 PNPM_VERSION="$(jq -r '.packageManager | split("@")[1] | split("+")[0]' ${SRC_DIR}/package.json)"
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 NODE_VERSION="26" NODE_MODULE="corepack" setup_nodejs
