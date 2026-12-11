@@ -24,7 +24,7 @@ Use `update` inside the Immich container. Installation and updates check whether
 
 ## Optional SSHFS support
 
-Choose whether to enable SSHFS support when installing on Proxmox. If enabled, FUSE is activated and `fuse3`, `sshfs` and `openssh-client` are installed.
+Choose whether to enable SSHFS support before the Community Scripts installation menu. This preselects Yes for FUSE in Advanced Install. If the final container settings disable FUSE (including saved defaults), SSHFS setup is skipped with a warning. Otherwise `fuse3`, `sshfs` and `openssh-client` are installed.
 
 - **Prepare only:** Answer No to configuring the SSHFS connection now. No connection details or keys are required, and no mount is configured.
 - **Configure now:** Answer Yes to configure a read-only mount at `/mnt/immich-library`. The installer asks for the storage hostname (or IPv4 address), SSH username and absolute remote path without spaces.

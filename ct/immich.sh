@@ -615,16 +615,22 @@ function install_prebuilt_libs() {
   msg_ok "Installed prebuilt image-processing libraries"
 }
 
-start
-# Settings loaded by the host menu can override var_appversion.
-immich_check_release "$RELEASE" || exit 1
 export IMMICH_SSHFS=0
 SSHFS_CONFIGURE=0
-# The core consumes ENABLE_FUSE when creating the LXC.
+# Set the native FUSE default before the installation menu.
 if command -v pveversion >/dev/null 2>&1 && prompt_confirm "Enable SSHFS support for external libraries?" "n"; then
-  ENABLE_FUSE="yes"
+  var_fuse="yes"
   export IMMICH_SSHFS=1
-  if prompt_confirm "Configure SSHFS connection now? (No: prepare only)" "n"; then
+fi
+
+start
+# Settings loaded by the host menu can override var_appversion and FUSE.
+immich_check_release "$RELEASE" || exit 1
+if [[ "$IMMICH_SSHFS" == "1" ]]; then
+  if [[ "${ENABLE_FUSE:-no}" != "yes" ]]; then
+    msg_warn "SSHFS support skipped because FUSE is disabled in the selected container settings"
+    export IMMICH_SSHFS=0
+  elif prompt_confirm "Configure SSHFS connection now? (No: prepare only)" "n"; then
     immich_sshfs_prepare || exit 1
     SSHFS_CONFIGURE=1
   fi
