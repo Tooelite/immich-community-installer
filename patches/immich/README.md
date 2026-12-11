@@ -4,7 +4,7 @@ The Community Scripts release pin in `ct/immich.sh` and `install/immich-install.
 
 ## Candidate
 
-`patch-v3.4.2.sh` changes the library scan, exclusion reconciliation, watcher removal and automatic trash expiration behavior. It also updates upstream regression tests. The candidate uses fixed protection settings, not new UI controls. Manual deletion paths are not intentionally changed. Stale external-library entries can remain until manual cleanup; external file renames may create additional entries. Automatic expiration is disabled globally, including uploaded assets.
+`patch-v3.4.2.sh` changes the library scan, exclusion reconciliation, watcher removal and automatic trash expiration behavior. It also updates upstream regression tests. The patch uses the native admin configuration switch **Protect existing assets** (`library.protectExistingAssets`), enabled by default. The switch is stored in the normal Immich system configuration. Switching it off restores the original behavior for all four paths. Manual deletion paths remain unchanged. Stale external-library entries can remain until manual cleanup; external file renames may create additional entries. While protection is enabled, automatic expiration is disabled globally, including uploaded assets. Switching protection off permits subsequent scans and automatic expiry to remove missing or expired assets.
 
 The patch checks the original Git blob IDs of all changed files before applying a unified diff. A changed input is rejected rather than guessed. The upstream release commit is recorded in the version-specific script for review and CI. The runtime installer checks the patch digest and affected file blobs, not every file in the release archive.
 
@@ -23,4 +23,3 @@ No production approval is included in the initial candidate. The existing upstre
 - Establish a passing compatibility CI baseline and verify native LXC setup/update.
 - Extend regression coverage to database-level retention and manual deletion.
 - Add targeted AST-based comparison of deletion-related code and evaluate changes in dependencies.
-- Evaluate administrator-visible configuration for library protection and trash expiration.
