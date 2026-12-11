@@ -20,7 +20,35 @@ Run on the Proxmox VE host:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Tooelite/immich-community-installer/main/ct/immich.sh)"
 ```
 
-Use `update` inside the Immich container.
+Use `update` inside the Immich container. Installation and updates check whether the installer fork is behind Community Scripts. If it is behind or the check fails, continuing requires explicit confirmation. The installer does not synchronize the fork.
+
+## Optional SSHFS support
+
+Choose SSHFS support when installing on Proxmox to enable FUSE, install SSHFS and configure a read-only external library mount at `/mnt/immich-library`. The installer asks for the storage hostname (or IPv4 address), SSH username and absolute remote path without spaces.
+
+Use an existing key pair or choose to generate one during installation. To prepare your own key, run on the Proxmox host:
+
+```bash
+install -d -m 700 /run/immich-sshfs
+ssh-keygen -t ed25519 -N '' -f /run/immich-sshfs/id_ed25519_immich
+```
+
+Alternatively place copies of your matching private and public keys at `/run/immich-sshfs/id_ed25519_immich` and `/run/immich-sshfs/id_ed25519_immich.pub`, with mode 600 on the private key. A key usable without a passphrase is required for unattended mounting. Existing files are not overwritten. If the pair is missing and key generation is declined, provide the files and run the installer again.
+
+The key pair is copied into the new LXC at `/root/.ssh/id_ed25519_immich` and `/root/.ssh/id_ed25519_immich.pub`. The host staging directory under `/run` is temporary and survives installer retries until reboot. After verifying the LXC setup, remove the staging copies on the host with `rm -f /run/immich-sshfs/id_ed25519_immich /run/immich-sshfs/id_ed25519_immich.pub`. At the end of installation, optionally use `ssh-copy-id` to authorize the public key on the storage host. Skip this if the key is already authorized or if you manage authorization separately. The remote SSH account must have read access to the library.
+
+If authorization or host-key verification is still pending, enter the LXC and complete it using standard SSH tools (replace `user@host` with your storage account):
+
+```bash
+# Optional: authorize the public key on the storage host.
+ssh-copy-id -i /root/.ssh/id_ed25519_immich.pub user@host
+
+# Verify the server fingerprint before accepting it; exit SFTP with 'bye'.
+sftp -o IdentitiesOnly=yes -i /root/.ssh/id_ed25519_immich user@host
+mount /mnt/immich-library
+```
+
+The installer creates a persistent `/etc/fstab` entry with strict SSH host-key verification. The read-only mount uses `allow_other` so Immich can read it; other local users can also access the mounted files. Use a dedicated storage account with appropriate read permissions. After the mount is active, add `/mnt/immich-library` in Immich as an external library.
 
 ## Patches
 
