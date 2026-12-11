@@ -20,6 +20,7 @@ check_blob '2bce1b7a7e68717e2ebad33567c06b477d93c602' 'packages/sdk/src/fetch-cl
 check_blob '38d199e160c86c9d7133c83bf90c33bcd219cb95' 'web/src/routes/admin/system-settings/LibrarySettings.svelte'
 check_blob 'd598a48b8328e24d218d66eb2efe0a40c4d62b3f' 'i18n/en.json'
 check_blob '9b75e22bbb130153ec960e0489a8f43810b6d8fa' 'i18n/de.json'
+check_blob '61b1c496575dc4e94401ba158c90335398febf90' 'server/src/services/system-config.service.spec.ts'
 patch_file="$(mktemp)"
 trap 'rm -f -- "$patch_file"' EXIT
 cat >"$patch_file" <<'IMMICH_PATCH'
@@ -345,6 +346,53 @@ diff --git a/i18n/de.json b/i18n/de.json
      "library_remove_exclusion_pattern_prompt": "Bist du sicher, dass du dieses Ausschlussmuster entfernen möchtest?",
      "library_remove_folder_prompt": "Bist du sicher, dass du diesen Import-Ordner entfernen möchtest?",
      "library_scanning": "Periodisches Scannen",
+diff --git a/server/src/services/system-config.service.spec.ts b/server/src/services/system-config.service.spec.ts
+--- a/server/src/services/system-config.service.spec.ts
++++ b/server/src/services/system-config.service.spec.ts
+@@ -10,6 +10,7 @@
+   OAuthTokenEndpointAuthMethod,
+   QueueName,
+   ReleaseChannel,
++  SystemMetadataKey,
+   ToneMapping,
+   TranscodeHardwareAcceleration,
+   TranscodePolicy,
+@@ -225,6 +226,7 @@
+     customCss: '',
+   },
+   library: {
++    protectExistingAssets: true,
+     scan: {
+       enabled: true,
+       cronExpression: '0 0 * * *',
+@@ -502,6 +504,27 @@
+   });
+ 
+   describe('updateConfig', () => {
++    it('should persist the protection switch and restore its enabled default', async () => {
++      const off = { ...defaults, library: { ...defaults.library, protectExistingAssets: false } };
++      mocks.systemMetadata.get
++        .mockResolvedValueOnce({})
++        .mockResolvedValueOnce({ library: { protectExistingAssets: false } });
++
++      const disabled = await sut.updateAdminConfig(off);
++      expect(disabled.library.protectExistingAssets).toBe(false);
++      expect(mocks.systemMetadata.set).toHaveBeenLastCalledWith(SystemMetadataKey.SystemConfig, {
++        library: { protectExistingAssets: false },
++      });
++
++      mocks.systemMetadata.get
++        .mockResolvedValueOnce({ library: { protectExistingAssets: false } })
++        .mockResolvedValueOnce({});
++
++      const enabled = await sut.updateAdminConfig(defaults);
++      expect(enabled.library.protectExistingAssets).toBe(true);
++      expect(mocks.systemMetadata.set).toHaveBeenLastCalledWith(SystemMetadataKey.SystemConfig, {});
++    });
++
+     it('should update the config and emit an event', async () => {
+       mocks.systemMetadata.get.mockResolvedValue(partialConfig);
+       await expect(sut.updateAdminConfig(updatedConfig)).resolves.toEqual(updatedConfig);
 IMMICH_PATCH
 git apply --check "$patch_file"
 git apply "$patch_file"
