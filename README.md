@@ -1,3 +1,43 @@
+# Immich Community Installer
+
+A focused fork of [Community Scripts — Proxmox VE](https://github.com/community-scripts/ProxmoxVE) for native Immich installations in Proxmox LXC containers.
+
+The upstream Community Scripts installer determines the Immich release, dependencies and build procedure. This fork adds version-specific modifications to the official Immich source during installation and updates, without maintaining a separate Immich distribution or requiring Docker.
+
+## Scope
+
+- Protect existing external-library entries from automatic removal when files are missing, inaccessible or excluded, including filesystem watcher unlink events.
+- Preserve explicit user-initiated deletion and trash operations; disable automatic trash expiration in the initial patch candidate.
+- Resolve patches for the exact release selected by the Community Scripts installer and reject missing, unapproved or altered patches.
+- Keep the regular in-container `update` command pointed at this fork through the existing Community Scripts update entrypoint.
+- Leave unrelated application installers and the Community Scripts core unchanged.
+
+## Installation and updates
+
+**Development status:** No patch is approved for production yet. Setup and updates using the modified scripts intentionally abort until a tested patch is approved. The original scripts on the default branch remain upstream code until the changes are merged.
+
+After the feature is merged and a release approved, run the following on the Proxmox host:
+
+```bash
+origin=https://raw.githubusercontent.com/Tooelite/immich-community-installer/main
+installer="$(curl -fsSL "$origin/ct/immich.sh")" &&
+  COMMUNITY_SCRIPTS_URL="$origin" bash -c "$installer"
+```
+
+For containers provisioned by this installer, run `update` inside the container. Do not use the unmodified upstream Immich installer to update a patched installation. Existing upstream installations are not automatically migrated.
+
+## Patch lifecycle
+
+The upstream release pin is authoritative. Both installation and update resolve `patches/immich/patch-vX.Y.Z.sh` for that exact version. A separate `approved-vX.Y.Z.sha256` file containing the reviewed patch's SHA-256 digest enables production use. Approval requires successful compatibility checks, build, regression tests and review. An unknown or unapproved release aborts before provisioning or package changes. Source validation and patch application occur before the application build; a failed build or migration still requires normal recovery procedures.
+
+See [patch documentation](patches/immich/README.md) for limitations and the verification roadmap.
+
+---
+
+## Original Community Scripts documentation
+
+The following documentation describes the upstream project, not additional features maintained by this fork.
+
 <div align="center">
   <a href=".github/assets/community-scripts.svg"><img src=".github/assets/community-scripts.png" width="112" height="112" alt="Community Scripts — Proxmox VE logo" /></a>
   <!-- Editable artwork: .github/assets/community-scripts.svg; PNG export: 512 × 512. -->
