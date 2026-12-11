@@ -5,10 +5,30 @@
 # License: MIT | https://github.com/community-scripts/ProxmoxVE/raw/main/LICENSE
 # Source: https://immich.app | Github: https://github.com/immich-app/immich
 
+# The Community Scripts release pin remains the only target version.
+RELEASE="v3.4.2"
+readonly IMMICH_PATCH_TARGET="$RELEASE"
+export COMMUNITY_SCRIPTS_URL="${COMMUNITY_SCRIPTS_URL:-https://raw.githubusercontent.com/Tooelite/immich-community-installer/main}"
+# Never load the original installer or patches from another repository.
+if [[ ! "$COMMUNITY_SCRIPTS_URL" =~ ^https://raw\.githubusercontent\.com/Tooelite/immich-community-installer/[A-Za-z0-9._/-]+$ ]]; then
+  printf 'Immich: unsupported installer origin: %s\n' "$COMMUNITY_SCRIPTS_URL" >&2
+  exit 1
+fi
+IMMICH_PATCH_GATE="$(curl -fsSL --retry 2 --connect-timeout 10 --max-time 60 "${COMMUNITY_SCRIPTS_URL%/}/patches/immich/release-gate.sh")" || exit 1
+[[ -n "$IMMICH_PATCH_GATE" ]] || { echo 'Immich patch gate is empty; refusing to continue.' >&2; exit 1; }
+IMMICH_PATCH_CONTENT="$(bash -c "$IMMICH_PATCH_GATE" -- "$IMMICH_PATCH_TARGET" "$COMMUNITY_SCRIPTS_URL")" || exit 1
+[[ -n "$IMMICH_PATCH_CONTENT" ]] || { echo 'No verified Immich patch; refusing to continue.' >&2; exit 1; }
+readonly IMMICH_PATCH_CONTENT
+unset IMMICH_PATCH_GATE
+
 source /dev/stdin <<<"$FUNCTIONS_FILE_PATH"
 color
 verb_ip6
 catch_errors
+if [[ -n "${var_appversion:-}" && "${var_appversion#v}" != "${IMMICH_PATCH_TARGET#v}" ]]; then
+  msg_error "Immich version overrides are not supported by the patch gate."
+  exit 1
+fi
 setting_up_container
 network_check
 update_os
@@ -23,7 +43,7 @@ if [[ "$(arch_resolve)" == "amd64" ]] && ! grep -qm1 sse4_2 /proc/cpuinfo; then
   exit 236
 fi
 
-RELEASE="v3.4.2"
+RELEASE="$IMMICH_PATCH_TARGET"
 if lscpu | grep -q 'GenuineIntel'; then
   ML_TYPE="${var_immich_ml_type:-}"
   if [[ -z "$ML_TYPE" ]]; then
@@ -250,6 +270,10 @@ echo "$BASE_REF" >~/.immich_base_image
 msg_ok "Deployed prebuilt image-processing libraries"
 
 fetch_and_deploy_gh_release "Immich" "immich-app/immich" "tarball" "${RELEASE}" "$SRC_DIR"
+if ! bash -c "$IMMICH_PATCH_CONTENT" -- "$IMMICH_PATCH_TARGET" "$SRC_DIR"; then
+  msg_error "Immich patch failed; refusing to build or deploy unpatched code."
+  exit 1
+fi
 PNPM_VERSION="$(jq -r '.packageManager | split("@")[1] | split("+")[0]' ${SRC_DIR}/package.json)"
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 NODE_VERSION="26" NODE_MODULE="corepack" setup_nodejs
@@ -518,6 +542,7 @@ chown -R immich:immich /var/log/immich
 chown immich:immich "$INSTALL_DIR"
 find "$INSTALL_DIR" -maxdepth 1 -mindepth 1 ! -name upload -exec chown -R immich:immich {} +
 chown immich:immich "$UPLOAD_DIR" 2>/dev/null || true
+write_update_entrypoint "immich" "immich" "$COMMUNITY_SCRIPTS_URL" || exit 1
 systemctl enable -q --now immich-ml.service immich-web.service
 msg_ok "Modified user, created env file, scripts and services"
 
