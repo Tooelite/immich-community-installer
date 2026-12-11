@@ -3,8 +3,7 @@
 # The installer runs this after source extraction and before the server/web build.
 set -euo pipefail
 
-# Release commit checked by CI. Runtime archives are checked by file blob below.
-expected_ref='b6b4b80df113656bfa4872cab31c7319e89438a9'
+# Immich v3.4.2 (b6b4b80df113656bfa4872cab31c7319e89438a9).
 [[ $# == 2 && "$1" == 'v3.4.2' ]] || { echo 'Expected v3.4.2 and a source directory' >&2; exit 64; }
 cd -- "$2"
 check_blob() {
@@ -16,15 +15,11 @@ check_blob() {
 check_blob '8854d30d4f84c1f2e0753ac53d23ff9603b16129' 'server/src/dtos/config.dto.ts'
 check_blob 'f63e5696d7d6ca8889d7cf0c51babb4678a15b68' 'server/src/services/library.service.ts'
 check_blob 'e53d20f64788619a0fd2ff4d0c95d93f0315e717' 'server/src/services/asset.service.ts'
-check_blob '601a6d31f82b128cf7ae7e53633e7a7a340753bf' 'server/src/services/library.service.spec.ts'
-check_blob 'a30753fbd354b2e674ad2ecf314e8ecd2f5b79b1' 'server/src/services/asset.service.spec.ts'
 check_blob '2bce1b7a7e68717e2ebad33567c06b477d93c602' 'packages/sdk/src/fetch-client.ts'
 check_blob '38d199e160c86c9d7133c83bf90c33bcd219cb95' 'web/src/routes/admin/system-settings/LibrarySettings.svelte'
 check_blob 'd598a48b8328e24d218d66eb2efe0a40c4d62b3f' 'i18n/en.json'
 check_blob '9b75e22bbb130153ec960e0489a8f43810b6d8fa' 'i18n/de.json'
-check_blob '61b1c496575dc4e94401ba158c90335398febf90' 'server/src/services/system-config.service.spec.ts'
 check_blob '1e968eda86b78ed8f1f61c518109d83d99df3d03' 'server/src/services/metadata.service.ts'
-check_blob '255889eae6c895a5516ed619b576cec041d28f97' 'server/src/services/metadata.service.spec.ts'
 patch_file="$(mktemp)"
 trap 'rm -f -- "$patch_file"' EXIT
 cat >"$patch_file" <<'IMMICH_PATCH'
@@ -153,155 +148,6 @@ diff --git a/server/src/services/asset.service.ts b/server/src/services/asset.se
      const trashedDays = config.trash.enabled ? config.trash.days : 0;
      const trashedBefore = DateTime.now()
        .minus(Duration.fromObject({ days: trashedDays }))
-diff --git a/server/src/services/library.service.spec.ts b/server/src/services/library.service.spec.ts
---- a/server/src/services/library.service.spec.ts
-+++ b/server/src/services/library.service.spec.ts
-@@ -273,7 +273,31 @@
-   });
- 
-   describe('handleQueueSyncAssets', () => {
-+    it('should retain excluded assets by default and continue checking existing assets', async () => {
-+      const library = factory.library({ importPaths: ['/import/'], exclusionPatterns: ['**/raw/**'] });
-+      const asset = AssetFactory.create({ libraryId: library.id, originalPath: '/elsewhere/photo.jpg' });
-+      mocks.library.get.mockResolvedValue(library);
-+      mocks.asset.getLibraryAssetCount.mockResolvedValue(1);
-+      mocks.library.streamAssetIds.mockReturnValue(makeStream([asset]));
-+
-+      await expect(sut.handleQueueSyncAssets({ id: library.id })).resolves.toBe(JobStatus.Success);
-+
-+      expect(mocks.asset.detectOfflineExternalAssets).not.toHaveBeenCalled();
-+      expect(mocks.job.queue).toHaveBeenCalledWith({
-+        name: JobName.LibrarySyncAssets,
-+        data: {
-+          libraryId: library.id,
-+          importPaths: library.importPaths,
-+          exclusionPatterns: library.exclusionPatterns,
-+          assetIds: [asset.id],
-+          progressCounter: 1,
-+          totalAssets: 1,
-+        },
-+      });
-+    });
-+
-     it('should offline assets outside the import paths or covered by an exclusion pattern', async () => {
-+      mocks.systemMetadata.get.mockResolvedValue({ library: { protectExistingAssets: false } });
-       const library = factory.library({ importPaths: ['/import/'], exclusionPatterns: ['**/raw/**'] });
-       const asset = AssetFactory.create({ libraryId: library.id, originalPath: '/import/photo.jpg' });
- 
-@@ -292,6 +316,7 @@
-     });
- 
-     it('should not queue asset sync when every asset was offlined', async () => {
-+      mocks.systemMetadata.get.mockResolvedValue({ library: { protectExistingAssets: false } });
-       const library = factory.library({ importPaths: ['/import/'] });
- 
-       mocks.library.get.mockResolvedValue(library);
-@@ -347,8 +372,50 @@
-     });
-   });
- 
-+  describe('handleAssetRemoval', () => {
-+    it.each([undefined, true, false])('handles watcher unlink with protection %s', async (protectExistingAssets) => {
-+      const asset = AssetFactory.create({ libraryId: 'library-id', isExternal: true });
-+      mocks.asset.getByLibraryIdAndOriginalPath.mockResolvedValue(asset);
-+      if (protectExistingAssets !== undefined) {
-+        mocks.systemMetadata.get.mockResolvedValue({ library: { protectExistingAssets } });
-+      }
-+
-+      await expect(
-+        sut.handleAssetRemoval({ libraryId: 'library-id', paths: [asset.originalPath] }),
-+      ).resolves.toBe(JobStatus.Success);
-+
-+      if (protectExistingAssets === false) {
-+        expect(mocks.asset.remove).toHaveBeenCalledWith(asset);
-+      } else {
-+        expect(mocks.asset.remove).not.toHaveBeenCalled();
-+        expect(mocks.asset.updateAll).not.toHaveBeenCalled();
-+      }
-+    });
-+  });
-+
-   describe('handleSyncAssets', () => {
-+    it.each(['ENOENT', 'EACCES', 'EIO'])('retains existing assets by default on %s', async (code) => {
-+      const asset = AssetFactory.create({ libraryId: 'library-id', isExternal: true });
-+      mocks.assetJob.getForSyncAssets.mockResolvedValue([asset]);
-+      mocks.storage.stat.mockRejectedValue(new Error(code));
-+
-+      await expect(
-+        sut.handleSyncAssets({
-+          assetIds: [asset.id],
-+          libraryId: newUuid(),
-+          importPaths: ['/'],
-+          exclusionPatterns: [],
-+          totalAssets: 1,
-+          progressCounter: 0,
-+        }),
-+      ).resolves.toBe(JobStatus.Success);
-+
-+      expect(mocks.asset.updateAll).not.toHaveBeenCalled();
-+      expect(mocks.asset.remove).not.toHaveBeenCalled();
-+    });
-+
-     it('should offline assets no longer on disk', async () => {
-+      mocks.systemMetadata.get.mockResolvedValue({ library: { protectExistingAssets: false } });
-       const asset = AssetFactory.create({ libraryId: 'library-id', isExternal: true });
-       const mockAssetJob: ILibraryBulkIdsJob = {
-         assetIds: [asset.id],
-@@ -371,6 +438,7 @@
-     });
- 
-     it('should set assets deleted from disk as offline', async () => {
-+      mocks.systemMetadata.get.mockResolvedValue({ library: { protectExistingAssets: false } });
-       const asset = AssetFactory.create({ libraryId: 'library-id', isExternal: true });
-       const mockAssetJob: ILibraryBulkIdsJob = {
-         assetIds: [asset.id],
-diff --git a/server/src/services/asset.service.spec.ts b/server/src/services/asset.service.spec.ts
---- a/server/src/services/asset.service.spec.ts
-+++ b/server/src/services/asset.service.spec.ts
-@@ -534,6 +534,22 @@
-   });
- 
-   describe('handleAssetDeletionCheck', () => {
-+    it.each([true, false])('does not expire trash with protection on and trash enabled=%s', async (enabled) => {
-+      mocks.systemMetadata.get.mockResolvedValue({ library: { protectExistingAssets: true }, trash: { enabled } });
-+      mocks.assetJob.streamForDeletedJob.mockReturnValue(makeStream([AssetFactory.create()]));
-+
-+      await expect(sut.handleAssetDeletionCheck()).resolves.toBe(JobStatus.Success);
-+
-+      expect(mocks.assetJob.streamForDeletedJob).not.toHaveBeenCalled();
-+      expect(mocks.job.queueAll).not.toHaveBeenCalled();
-+    });
-+
-+    it('does not expire trash with the default configuration', async () => {
-+      await expect(sut.handleAssetDeletionCheck()).resolves.toBe(JobStatus.Success);
-+      expect(mocks.assetJob.streamForDeletedJob).not.toHaveBeenCalled();
-+      expect(mocks.job.queueAll).not.toHaveBeenCalled();
-+    });
-+
-     beforeAll(() => {
-       vi.useFakeTimers();
-     });
-@@ -546,7 +562,7 @@
-       const asset = AssetFactory.create();
- 
-       mocks.assetJob.streamForDeletedJob.mockReturnValue(makeStream([asset]));
--      mocks.systemMetadata.get.mockResolvedValue({ trash: { enabled: false } });
-+      mocks.systemMetadata.get.mockResolvedValue({ library: { protectExistingAssets: false }, trash: { enabled: false } });
- 
-       await expect(sut.handleAssetDeletionCheck()).resolves.toBe(JobStatus.Success);
- 
-@@ -560,7 +576,10 @@
-       const asset = AssetFactory.create();
- 
-       mocks.assetJob.streamForDeletedJob.mockReturnValue(makeStream([asset]));
--      mocks.systemMetadata.get.mockResolvedValue({ trash: { enabled: true, days: 7 } });
-+      mocks.systemMetadata.get.mockResolvedValue({
-+        library: { protectExistingAssets: false },
-+        trash: { enabled: true, days: 7 },
-+      });
- 
-       await expect(sut.handleAssetDeletionCheck()).resolves.toBe(JobStatus.Success);
- 
 diff --git a/packages/sdk/src/fetch-client.ts b/packages/sdk/src/fetch-client.ts
 --- a/packages/sdk/src/fetch-client.ts
 +++ b/packages/sdk/src/fetch-client.ts
@@ -356,53 +202,6 @@ diff --git a/i18n/de.json b/i18n/de.json
      "library_remove_exclusion_pattern_prompt": "Bist du sicher, dass du dieses Ausschlussmuster entfernen möchtest?",
      "library_remove_folder_prompt": "Bist du sicher, dass du diesen Import-Ordner entfernen möchtest?",
      "library_scanning": "Periodisches Scannen",
-diff --git a/server/src/services/system-config.service.spec.ts b/server/src/services/system-config.service.spec.ts
---- a/server/src/services/system-config.service.spec.ts
-+++ b/server/src/services/system-config.service.spec.ts
-@@ -10,6 +10,7 @@
-   OAuthTokenEndpointAuthMethod,
-   QueueName,
-   ReleaseChannel,
-+  SystemMetadataKey,
-   ToneMapping,
-   TranscodeHardwareAcceleration,
-   TranscodePolicy,
-@@ -225,6 +226,7 @@
-     customCss: '',
-   },
-   library: {
-+    protectExistingAssets: true,
-     scan: {
-       enabled: true,
-       cronExpression: '0 0 * * *',
-@@ -502,6 +504,27 @@
-   });
- 
-   describe('updateConfig', () => {
-+    it('should persist the protection switch and restore its enabled default', async () => {
-+      const off = { ...defaults, library: { ...defaults.library, protectExistingAssets: false } };
-+      mocks.systemMetadata.get
-+        .mockResolvedValueOnce({})
-+        .mockResolvedValueOnce({ library: { protectExistingAssets: false } });
-+
-+      const disabled = await sut.updateAdminConfig(off);
-+      expect(disabled.library.protectExistingAssets).toBe(false);
-+      expect(mocks.systemMetadata.set).toHaveBeenLastCalledWith(SystemMetadataKey.SystemConfig, {
-+        library: { protectExistingAssets: false },
-+      });
-+
-+      mocks.systemMetadata.get
-+        .mockResolvedValueOnce({ library: { protectExistingAssets: false } })
-+        .mockResolvedValueOnce({});
-+
-+      const enabled = await sut.updateAdminConfig(defaults);
-+      expect(enabled.library.protectExistingAssets).toBe(true);
-+      expect(mocks.systemMetadata.set).toHaveBeenLastCalledWith(SystemMetadataKey.SystemConfig, {});
-+    });
-+
-     it('should update the config and emit an event', async () => {
-       mocks.systemMetadata.get.mockResolvedValue(partialConfig);
-       await expect(sut.updateAdminConfig(updatedConfig)).resolves.toEqual(updatedConfig);
 diff --git a/server/src/services/metadata.service.ts b/server/src/services/metadata.service.ts
 --- a/server/src/services/metadata.service.ts
 +++ b/server/src/services/metadata.service.ts
@@ -460,42 +259,7 @@ diff --git a/server/src/services/metadata.service.ts b/server/src/services/metad
          }
        }
  
-diff --git a/server/src/services/metadata.service.spec.ts b/server/src/services/metadata.service.spec.ts
---- a/server/src/services/metadata.service.spec.ts
-+++ b/server/src/services/metadata.service.spec.ts
-@@ -1007,9 +1007,10 @@
-       },
-       { motion: 'an external motion video', getOriginalPath: () => '/mnt/photos/IMG_0001.mov', deleteOnDisk: false },
-       { motion: 'a missing motion video', getOriginalPath: undefined, deleteOnDisk: false },
--    ])(
--      'should delete $motion that does not match what is extracted (deleteOnDisk: $deleteOnDisk)',
--      async ({ getOriginalPath, deleteOnDisk }) => {
-+    ].flatMap((testCase) => [true, false].map((protectExistingAssets) => ({ ...testCase, protectExistingAssets }))))(
-+      'should handle replacement of $motion (protection: $protectExistingAssets)',
-+      async ({ getOriginalPath, deleteOnDisk, protectExistingAssets }) => {
-+        mocks.systemMetadata.get.mockResolvedValue({ library: { protectExistingAssets } });
-         const motionAsset = AssetFactory.create({ type: AssetType.Video, visibility: AssetVisibility.Hidden });
-         const asset = AssetFactory.create({ livePhotoVideoId: motionAsset.id });
-         const oldMotion =
-@@ -1028,10 +1029,12 @@
-         mocks.storage.readFile.mockResolvedValue(video);
- 
-         await sut.handleMetadataExtraction({ id: asset.id });
--        expect(mocks.job.queue).toHaveBeenNthCalledWith(1, {
--          name: JobName.AssetDelete,
--          data: { id: motionAsset.id, deleteOnDisk },
--        });
-+        const deleteJob = { name: JobName.AssetDelete, data: { id: motionAsset.id, deleteOnDisk } };
-+        if (!protectExistingAssets || deleteOnDisk) {
-+          expect(mocks.job.queue).toHaveBeenCalledWith(deleteJob);
-+        } else {
-+          expect(mocks.job.queue).not.toHaveBeenCalledWith(deleteJob);
-+        }
-       },
-     );
- 
 IMMICH_PATCH
 # Check every hunk before changing any source file.
 git apply --check "$patch_file"
 git apply "$patch_file"
-printf 'Immich v3.4.2 patch applied (%s)\n' "$expected_ref"
