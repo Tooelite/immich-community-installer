@@ -13,7 +13,7 @@ source /dev/stdin <<<"$FUNCTIONS_FILE_PATH"
 color
 verb_ip6
 catch_errors
-# Check approval before OS and package setup.
+# Require a matching patch before OS and package setup.
 if ! IMMICH_PATCH_HELPER="$(_cs_curl_retry "${COMMUNITY_SCRIPTS_URL%/}/patches/immich/release-gate.sh")" || [[ -z "$IMMICH_PATCH_HELPER" ]]; then
   msg_error "Immich patch helper unavailable"
   exit 1
@@ -536,6 +536,6 @@ msg_ok "Modified user, created env file, scripts and services"
 
 motd_ssh
 customize
-# A same-version update compares this digest with the approved patch.
+# A same-version update compares this digest with the current patch.
 printf '%s\n' "$IMMICH_PATCH_SHA256" >~/.immich_patch_sha256
 cleanup_lxc

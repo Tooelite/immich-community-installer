@@ -18,46 +18,35 @@ immich_check_release() {
 }
 
 immich_prepare_patch() {
-  local release="$1" approved actual
+  local release="$1" actual
   immich_check_release "$release" || return 1
-  if [[ ! "${COMMUNITY_SCRIPTS_URL:-}" =~ ^https://raw\.githubusercontent\.com/Tooelite/immich-community-installer/[A-Za-z0-9._/-]+$ ]]; then
-    msg_error "Invalid Immich installer source"
-    return 1
-  fi
   msg_info "Checking Immich $release patch"
-  if ! approved="$(immich_read_patch_file "approved-$release.sha256")" ||
-    [[ ! "$approved" =~ ^[0-9a-f]{64}$ ]]; then
-    msg_error "No valid patch approval for $release"
-    return 1
-  fi
-  # Preserve trailing newlines when hashing the downloaded script.
-  if ! IMMICH_PATCH_CONTENT="$(immich_read_patch_file "patch-$release.sh" && printf '.')"; then
-    msg_error "Immich patch unavailable for $release"
+  # Only an exact version directory is supported; never fall back to another patch.
+  if ! IMMICH_PATCH_CONTENT="$(immich_read_patch_file "${release#v}/patch.sh" && printf '.')"; then
+    msg_error "No patch available for Immich $release"
     return 1
   fi
   IMMICH_PATCH_CONTENT="${IMMICH_PATCH_CONTENT%.}"
-  actual="$(printf '%s' "$IMMICH_PATCH_CONTENT" | sha256sum)" || return 1
-  actual="${actual%% *}"
-  if [[ -z "$IMMICH_PATCH_CONTENT" || "$actual" != "$approved" ]] ||
-    ! bash -n <<<"$IMMICH_PATCH_CONTENT"; then
+  if [[ -z "$IMMICH_PATCH_CONTENT" ]] || ! bash -n <<<"$IMMICH_PATCH_CONTENT"; then
     msg_error "Invalid Immich patch for $release"
     return 1
   fi
-  # lxc-attach inherits this digest; reject a patch change between host and container.
+  # Detect changes between host and container and updates to an installed patch.
+  actual="$(printf '%s' "$IMMICH_PATCH_CONTENT" | sha256sum)" || return 1
+  actual="${actual%% *}"
   if [[ -n "${IMMICH_PATCH_SHA256:-}" && "$IMMICH_PATCH_SHA256" != "$actual" ]]; then
     msg_error "Immich patch changed during installation"
     return 1
   fi
   export IMMICH_PATCH_SHA256="$actual"
-  msg_ok "Immich $release patch verified"
+  msg_ok "Immich $release patch available"
 }
 
 immich_apply_patch() {
   msg_info "Applying Immich $1 patch"
-  if ! $STD bash -c "$IMMICH_PATCH_CONTENT" -- "$1" "$2"; then
+  if ! $STD bash -c "$IMMICH_PATCH_CONTENT" -- "$2"; then
     msg_error "Immich patch failed; build aborted"
     return 1
   fi
   msg_ok "Immich patch applied"
-  msg_warn "Protection: on by default (Administration > External Library)"
 }

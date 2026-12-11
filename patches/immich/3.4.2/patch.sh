@@ -3,8 +3,8 @@
 # The installer runs this after source extraction and before the server/web build.
 set -euo pipefail
 
-[[ $# == 2 && "$1" == 'v3.4.2' ]] || { echo 'Expected v3.4.2 and a source directory' >&2; exit 64; }
-cd -- "$2"
+[[ $# == 1 ]] || { echo 'Expected a source directory' >&2; exit 64; }
+cd -- "$1"
 patch_file="$(mktemp)"
 trap 'rm -f -- "$patch_file"' EXIT
 cat >"$patch_file" <<'IMMICH_PATCH'

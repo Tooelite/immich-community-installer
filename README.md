@@ -24,7 +24,7 @@ Use `update` inside the Immich container.
 
 ## Patches
 
-The Immich release selects `patches/immich/patch-vX.Y.Z.sh` and its checksum file `approved-vX.Y.Z.sha256`. Missing files or checksum mismatches stop the installer. Source files are checked before patching. The installed patch checksum is also used to detect updates without an Immich version change.
+Each supported Immich release has a `patches/immich/X.Y.Z/patch.sh` file. The installer uses only the patch matching its selected release and aborts if it is missing or cannot be applied. Add new supported releases by adding the corresponding version directory and patch.
 
 ---
 

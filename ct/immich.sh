@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Select the upstream release before checking its patch approval.
+# The upstream release selects the corresponding patch directory.
 RELEASE="v3.4.2"
 readonly RELEASE
 # bash -c has no checkout path for the core to infer its origin from.
@@ -29,7 +29,7 @@ variables
 color
 catch_errors
 msg_warn "$(_cs_scripts_ref_line)"
-# Check approval before start() can create a container or run an update.
+# Require a matching patch before start() can create a container or run an update.
 if ! IMMICH_PATCH_HELPER="$(_cs_fetch_text "patches/immich/release-gate.sh")" || [[ -z "$IMMICH_PATCH_HELPER" ]]; then
   msg_error "Immich patch helper unavailable"
   exit 1
