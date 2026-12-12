@@ -6,8 +6,14 @@
 # Source: https://github.com/immich-power-tools/immich-power-tools
 
 export COMMUNITY_SCRIPTS_URL="${COMMUNITY_SCRIPTS_URL:-https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main}"
-_cs_boot="${COMMUNITY_SCRIPTS_CORE_DIR:-$(dirname "${BASH_SOURCE[0]}")/../../core}/core/build.func"
-source "$_cs_boot" 2>/dev/null || source <(curl -fsSL "${COMMUNITY_SCRIPTS_CORE_URL:-https://raw.githubusercontent.com/community-scripts/core/main}/core/build.func")
+# Pin the upstream Core (including misc/update.sh); advance only during manual maintenance.
+export COMMUNITY_SCRIPTS_CORE_URL="https://raw.githubusercontent.com/community-scripts/core/12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854"
+# Do not let an unversioned local Core checkout override the pin.
+unset COMMUNITY_SCRIPTS_CORE_DIR COMMUNITY_SCRIPTS_DIR
+_cs_boot="$(curl -fsSL "${COMMUNITY_SCRIPTS_CORE_URL}/core/build.func")" || exit 1
+[[ -n "$_cs_boot" ]] || exit 1
+source <(printf '%s\n' "$_cs_boot") || exit 1
+unset _cs_boot
 
 APP="immich-tools"
 var_tags="${var_tags:-photos}"
@@ -31,6 +37,12 @@ function update_script() {
   if [[ ! -d /opt/immich-tools ]]; then
     msg_error "No ${APP} Installation Found!"
     exit 1
+  fi
+
+  # Refresh the generated entrypoint when the scripts origin or approved Core pin changes.
+  if ! grep -Fxq "export COMMUNITY_SCRIPTS_URL=\"$COMMUNITY_SCRIPTS_URL\"" /usr/bin/update ||
+     ! grep -Fxq "export COMMUNITY_SCRIPTS_CORE_URL=\"$COMMUNITY_SCRIPTS_CORE_URL\"" /usr/bin/update; then
+    write_update_entrypoint immich-tools immich-tools "$COMMUNITY_SCRIPTS_URL" || exit 1
   fi
 
   if check_for_gh_release "immich-tools" "immich-power-tools/immich-power-tools"; then

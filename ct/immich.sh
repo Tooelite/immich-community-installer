@@ -13,8 +13,14 @@ case "${COMMUNITY_SCRIPTS_URL%/}" in
     ;;
 esac
 
-_cs_boot="${COMMUNITY_SCRIPTS_CORE_DIR:-$(dirname "${BASH_SOURCE[0]}")/../../core}/core/build.func"
-source "$_cs_boot" 2>/dev/null || source <(curl -fsSL "${COMMUNITY_SCRIPTS_CORE_URL:-https://raw.githubusercontent.com/community-scripts/core/main}/core/build.func")
+# Pin the upstream Core (including misc/update.sh); advance only during manual maintenance.
+export COMMUNITY_SCRIPTS_CORE_URL="https://raw.githubusercontent.com/community-scripts/core/12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854"
+# Do not let an unversioned local Core checkout override the pin.
+unset COMMUNITY_SCRIPTS_CORE_DIR COMMUNITY_SCRIPTS_DIR
+_cs_boot="$(curl -fsSL "${COMMUNITY_SCRIPTS_CORE_URL}/core/build.func")" || exit 1
+[[ -n "$_cs_boot" ]] || exit 1
+source <(printf '%s\n' "$_cs_boot") || exit 1
+unset _cs_boot
 # Copyright (c) 2021-2026 community-scripts ORG
 # Author: vhsdream
 # License: MIT | https://github.com/community-scripts/ProxmoxVE/raw/main/LICENSE
@@ -234,8 +240,9 @@ function update_script() {
     exit
   fi
 
-  # Core preserves an existing entrypoint, even after a manual switch to this fork.
-  if ! grep -Fxq "export COMMUNITY_SCRIPTS_URL=\"$COMMUNITY_SCRIPTS_URL\"" /usr/bin/update; then
+  # Refresh the generated entrypoint when the scripts origin or approved Core pin changes.
+  if ! grep -Fxq "export COMMUNITY_SCRIPTS_URL=\"$COMMUNITY_SCRIPTS_URL\"" /usr/bin/update ||
+     ! grep -Fxq "export COMMUNITY_SCRIPTS_CORE_URL=\"$COMMUNITY_SCRIPTS_CORE_URL\"" /usr/bin/update; then
     write_update_entrypoint immich immich "$COMMUNITY_SCRIPTS_URL" || exit 1
   fi
 

@@ -127,4 +127,15 @@ The Find Assets view requires an OpenAI-compatible API for AI query parsing. If 
 
 Run `update` inside the Immich Tools LXC. Configuration and the local SQLite database remain in `/opt/immich-tools_data`.
 
+Both installers use a fixed Community Scripts Core commit (including `misc/update.sh`). The pin is a maintenance precaution and is advanced only by deliberate review and testing of upstream changes. See [Core maintenance](../../README.md#community-scripts-core-maintenance).
+
+**Existing containers:** if `/usr/bin/update` still points to Core `main`, invoke the fork script directly once inside this LXC to refresh the generated updater without running the unpinned helper. This is a normal update invocation (it may install a new application release).
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main/ct/immich-tools.sh)"
+cat /usr/bin/update
+```
+
+The resulting `COMMUNITY_SCRIPTS_CORE_URL` should be `https://raw.githubusercontent.com/community-scripts/core/12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854` and `COMMUNITY_SCRIPTS_URL` should point to this fork.
+
 [Technical roadmap](../../ROADMAP-immich-tools.md)

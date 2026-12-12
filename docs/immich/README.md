@@ -54,13 +54,24 @@ COMMUNITY_SCRIPTS_URL=https://raw.githubusercontent.com/Tooelite/immich-lxc-inst
   bash -c "$(curl -fsSL https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main/ct/immich.sh)"
 ```
 
-Use `update` inside the Immich container. The generated update entrypoint is intended to load this fork's Immich script while continuing to use the unchanged Community Scripts core. To inspect its configured origin without running an update:
+Use `update` inside the Immich container. The generated update entrypoint loads this fork's Immich script using the pinned, unchanged upstream Community Scripts Core. To inspect its configured origin without running an update:
 
 ```bash
 cat "$(command -v update)"
 ```
 
 The script URL should point to `https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main`.
+
+Both installers use a fixed Community Scripts Core commit (including `misc/update.sh`). The pin is a maintenance precaution and is advanced only by deliberate review and testing of upstream changes. See [Core maintenance](../../README.md#community-scripts-core-maintenance).
+
+**Existing containers:** if `/usr/bin/update` still points to Core `main`, invoke the fork script directly once inside this LXC to refresh the generated updater without running the unpinned helper. This is a normal update invocation (it may install a new application release). Select **Update Immich** if the Immich actions menu appears.
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main/ct/immich.sh)"
+cat /usr/bin/update
+```
+
+The resulting `COMMUNITY_SCRIPTS_CORE_URL` should be `https://raw.githubusercontent.com/community-scripts/core/12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854` and `COMMUNITY_SCRIPTS_URL` should point to this fork.
 
 Installation and updates check whether the installer fork is behind Community Scripts. If it is behind or the check fails, continuing requires explicit confirmation. The installer does not synchronize the fork.
 
