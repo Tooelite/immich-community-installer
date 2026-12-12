@@ -22,7 +22,7 @@
   - Requires: IPT-001, IPT-002.
   - Done: Required SQL operations, minimum grants, auth mode and compatibility constraints identified from source.
   - Evidence: v0.26.0 (`718bdef`): reviewed indexed PostgreSQL import/call sites, API routes, workflow/import code and schema definitions. [PG pool](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/config/db.ts) uses DATABASE_URL or DB_*; observed PG operations are SELECT/SELECT DISTINCT/raw SELECT. [Album merge](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/pages/api/albums/merge.ts) and [workflow actions](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/lib/workflow/actionExecutor.ts) mutate Immich via API; local writes/migrations use SQLite.
-  - Candidate table-level grants: CONNECT on Immich DB, USAGE on public, SELECT on asset, asset_exif, album, album_asset, album_user, person, asset_face, face_search, tag, "user"; no PG DML/DDL grants. Similar-face search requires existing vector support. Validate actual permissions/schema against target Immich in IPT-009.
+  - Candidate table-level grants: CONNECT on Immich DB, USAGE on public, SELECT on asset, asset_exif, album, album_asset, album_user, person, asset_face, face_search, tag, "user"; no PG DML/DDL grants. Similar-face search requires existing vector support. Analysis only; not a new role requirement. IPT-009 reuses existing Immich credentials as in the upstream addon.
   - [Auth](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/handlers/serverUtils/user.utils.ts): Immich session by default, global API key optional and shared identity; SELECT 1 is checked before authenticated access. Static analysis only; runtime compatibility not proven.
 
 ## M1 — Native installer
@@ -51,12 +51,14 @@
 
 ## M2 — Integration
 
-- [ ] IPT-009 Configure PostgreSQL connectivity to existing Immich.
+- [x] IPT-009 Configure PostgreSQL connectivity to existing Immich.
   - Requires: IPT-004, IPT-008.
-  - Done: Required SQL access works; no automatic changes to Immich LXC.
+  - Done: Remote PostgreSQL access works using the existing Immich credentials, following the upstream addon. No new role or grants required; no automatic changes to Immich LXC.
+  - Evidence: 2026-12-12 user-run login and Manage Albums view successfully displayed a test album with thumbnail and size. The [album list handler](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/pages/api/albums/list.ts) queries PostgreSQL directly. Existing credentials reused; network access configured manually.
 - [ ] IPT-010 Verify API login and representative read/write operations on test data.
   - Requires: IPT-009.
   - Done: Immich login, SQL-backed view and one reversible API edit succeed.
+  - Partial: Login and SQL-backed Manage Albums confirmed on 2026-12-12. Reversible API edit pending. Find Assets AI parsing is optional and not required for this test.
 
 ## M3 — Update
 
@@ -93,12 +95,11 @@
 
 ## Blockers
 
-- IPT-009: Candidate read-only grants identified; actual target Immich schema/version and network topology unverified.
-- IPT-010 / IPT-012: Immich integration, restart and update/recovery testing outstanding; clean LXC installation passed.
+- IPT-010 / IPT-012: Reversible API edit and update/recovery testing outstanding; clean LXC installation, service restart, login and album read passed.
 - IPT-013: Live LXC updater and canonical raw URL reachability not yet verified.
 
 ## Tracking
 
 - Mark complete only after the stated acceptance criterion is met; add commit SHA or concise verification result. Review each installer change against existing Core/addon mechanisms; remove unnecessary deviations.
-- Update blockers in place. Next task = IPT-009/010: PostgreSQL and API integration. Continue with update validation in IPT-012.
+- Update blockers in place. Next task = IPT-010: reversible API edit on test data. Continue with update validation in IPT-012.
 - Integrate completed increments into main; remove merged feature branches. No RC1 tag until IPT-015.
