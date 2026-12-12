@@ -55,10 +55,10 @@
   - Requires: IPT-004, IPT-008.
   - Done: Remote PostgreSQL access works using the existing Immich credentials, following the upstream addon. No new role or grants required; no automatic changes to Immich LXC.
   - Evidence: 2026-12-12 user-run login and Manage Albums view successfully displayed a test album with thumbnail and size. The [album list handler](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/pages/api/albums/list.ts) queries PostgreSQL directly. Existing credentials reused; network access configured manually.
-- [ ] IPT-010 Verify API login and representative read/write operations on test data.
+- [x] IPT-010 Verify API login and representative read/write operations on test data.
   - Requires: IPT-009.
   - Done: Immich login, SQL-backed view and one reversible API edit succeed.
-  - Partial: Login and SQL-backed Manage Albums confirmed on 2026-12-12. Reversible API edit pending. Find Assets AI parsing is optional and not required for this test.
+  - Evidence: 2026-12-12 user confirmed login, SQL-backed Manage Albums and successful test-image deletion through Immich Power Tools, verification and restoration in Immich. Find Assets AI parsing is optional and was not needed for this test.
 
 ## M3 — Update
 
@@ -95,11 +95,11 @@
 
 ## Blockers
 
-- IPT-010 / IPT-012: Reversible API edit and update/recovery testing outstanding; clean LXC installation, service restart, login and album read passed.
+- IPT-012: Update/recovery testing outstanding; clean LXC installation, service restart, login and representative read/write operations passed.
 - IPT-013: Live LXC updater and canonical raw URL reachability not yet verified.
 
 ## Tracking
 
 - Mark complete only after the stated acceptance criterion is met; add commit SHA or concise verification result. Review each installer change against existing Core/addon mechanisms; remove unnecessary deviations.
-- Update blockers in place. Next task = IPT-010: reversible API edit on test data. Continue with update validation in IPT-012.
+- Update blockers in place. Next task = IPT-012: restart, update and recovery validation.
 - Integrate completed increments into main; remove merged feature branches. No RC1 tag until IPT-015.
