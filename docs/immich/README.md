@@ -110,7 +110,7 @@ update
 
 Accept the Core update/settings prompt and choose **2) Configure SSHFS** in the **Immich actions** menu. This configures SSHFS without updating Immich. Normal unattended updates skip the menu.
 
-The assistant uses the same connection and mount checks as Configure now. Existing keys are reused; conflicting or duplicate fstab entries are refused. The fstab is backed up before adding a new entry.
+The assistant uses the same connection and mount checks as Configure now. Existing keys are reused; conflicting or duplicate fstab entries are refused. The installer backs up `/etc/fstab` before adding or updating an entry.
 
 If the SSH server has not yet authorized the key, accept the optional `ssh-copy-id` prompt. Verify the remote host fingerprint before accepting it. If the automatic mount fails, correct SSH access and rerun the same configuration.
 
@@ -120,21 +120,18 @@ The installer verifies that the mount is read-only and that the service user `im
 
 Use a dedicated SSH account with read access on the storage server. The mount uses `allow_other` so local users, including the Immich service, can access it.
 
-### SSHFS fails at boot but mounts manually
+### SSHFS boot order
 
-On Debian 13 LXCs using `ifupdown2`, SSHFS can start before `networking.service` finishes even with `_netdev`. Check the boot order inside the LXC as root. Replace the default mount path below if needed.
+The installer adds `x-systemd.after=networking.service` alongside `_netdev` so SSHFS waits for the local network service to finish on systems using `ifupdown2`. It omits `nofail`, which some FUSE helpers reject.
+
+For an existing installation, run **Configure SSHFS** again with the same settings. It upgrades only a matching legacy read-only entry with the previous installer options. Regular Immich updates leave SSHFS unchanged.
+
+After rebooting the LXC, check the boot order and service user access as root. Substitute your mount path below.
 
 ```bash
 path=/mnt/immich-library
 unit=$(systemd-escape --path --suffix=mount "$path")
 journalctl -b -o short-monotonic --no-pager -u networking.service -u "$unit"
-```
-
-If the mount starts too early, back up `/etc/fstab` and add `x-systemd.after=networking.service` immediately after `_netdev` in the options of each affected SSHFS entry. Keep the existing access mode and SSH options. This is a manual adjustment.
-
-Run `systemctl daemon-reload` and `findmnt --verify`. Check that `systemctl show "$unit" -p After` includes `networking.service`. After rebooting the LXC, rerun the block above and verify the mount and Immich access:
-
-```bash
 findmnt -M "$path" -t fuse.sshfs && runuser -u immich -- ls -A "$path" >/dev/null
 ```
 
