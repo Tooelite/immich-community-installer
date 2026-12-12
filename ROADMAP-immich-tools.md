@@ -18,12 +18,19 @@
   - Evidence: [addon](https://github.com/community-scripts/ProxmoxVE/blob/main/tools/addon/immich-power-tools.sh), blob `a5cbe636014f429b3fd884f96db7ecf8385be327`.
 - [x] IPT-003 Inspect existing fork: separate installer paths; repository URL explicitly configured in Immich CT script.
   - Evidence: `ct/immich.sh`, `install/immich-install.sh`.
-- [ ] IPT-004 Audit PostgreSQL access and application authentication.
+- [x] IPT-004 Audit PostgreSQL access and application authentication.
   - Requires: IPT-001, IPT-002.
   - Done: Required SQL operations, minimum grants, auth mode and compatibility constraints identified from source.
-  - Partial: [PG pool](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/config/db.ts) supports DATABASE_URL or DB_*; [auth](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/handlers/serverUtils/user.utils.ts) checks SELECT 1 and uses Immich API session or global key; [SQLite](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/db/index.ts) stores local app data/migrations. Search found local SQLite writes; complete PG call-site audit pending.
+  - Evidence: v0.26.0 (`718bdef`): reviewed indexed PostgreSQL import/call sites, API routes, workflow/import code and schema definitions. [PG pool](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/config/db.ts) uses DATABASE_URL or DB_*; observed PG operations are SELECT/SELECT DISTINCT/raw SELECT. [Album merge](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/pages/api/albums/merge.ts) and [workflow actions](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/lib/workflow/actionExecutor.ts) mutate Immich via API; local writes/migrations use SQLite.
+  - Candidate table-level grants: CONNECT on Immich DB, USAGE on public, SELECT on asset, asset_exif, album, album_asset, album_user, person, asset_face, face_search, tag, "user"; no PG DML/DDL grants. Similar-face search requires existing vector support. Scheduler/webhook select full user rows; dedicated credentials are sensitive. Validate actual permissions/schema against target Immich in IPT-009.
+  - [Auth](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/handlers/serverUtils/user.utils.ts): Immich session by default, global API key optional and shared identity; SELECT 1 is checked before authenticated access. Static analysis only; runtime compatibility not proven.
 
 ## M1 — Native installer
+
+- [ ] IPT-017 Maintain LXC resource recommendation and defaults.
+  - Requires: IPT-002.
+  - Done: CPU/RAM/disk defaults match CT script and README; build/update RAM floor enforced; runtime figures only after measurement.
+  - Partial: 4 vCPU / 6144 MiB / 16 GiB / Debian 13 documented; addon requires >=4096 MiB RAM. CT implementation pending.
 
 - [ ] IPT-005 Implement CT script using existing Core provisioning and release helpers.
   - Requires: IPT-002, IPT-003.
@@ -36,7 +43,7 @@
   - Done: No local Immich/DB prerequisite; secrets protected; network configuration explicit.
 - [ ] IPT-008 Verify clean LXC install.
   - Requires: IPT-007.
-  - Done: Shell syntax valid; build, service startup and HTTP healthcheck successful.
+  - Done: Shell syntax valid; build, service startup and HTTP healthcheck successful; record build peak RAM/disk and idle runtime RAM.
 
 ## M2 — Integration
 
@@ -66,7 +73,7 @@
   - Done: Canonical installer and update URLs verified; no broken references.
   - Partial: Canonical repository origin implemented in `48df7a1`; live LXC verification pending.
 - [ ] IPT-014 Review RC1 installer diff and install command.
-  - Requires: IPT-008, IPT-010, IPT-012, IPT-013, IPT-016.
+  - Requires: IPT-008, IPT-010, IPT-012, IPT-013, IPT-016, IPT-017.
   - Done: Existing Immich build and patches unchanged; main-origin installer/update verified; minimal usage instructions.
 - [ ] IPT-015 Release RC1 after approval.
   - Requires: IPT-014.
@@ -74,7 +81,7 @@
 
 ## Blockers
 
-- IPT-009: SQL grants, target Immich version and database topology unverified.
+- IPT-009: Candidate read-only grants identified; actual target Immich schema/version and network topology unverified.
 - IPT-008 / IPT-010 / IPT-012: Proxmox test LXC and Immich test instance required.
 - IPT-013: Live LXC updater and canonical raw URL reachability not yet verified.
 
