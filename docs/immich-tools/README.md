@@ -75,6 +75,46 @@ systemctl is-active immich-tools
 curl -fsS http://127.0.0.1:8001/api/health
 ```
 
+#### Copy configuration from an existing Immich LXC
+
+If both containers are on the same Proxmox host, you can configure Immich Tools directly from the host without displaying or manually copying the database password.
+
+Example: Immich CT `100`, Immich Tools CT `101`, Immich IP `192.168.1.10`. Replace these example values with your own. Adjust the ports, database username, database name and external URL if your Immich setup differs. PostgreSQL network access must already be configured as described above.
+
+Run on the Proxmox VE host:
+
+```bash
+pct exec 100 -- grep '^DB_PASSWORD=' /opt/immich/.env |
+pct exec 101 -- bash -c '
+IFS= read -r pw
+[[ "$pw" == DB_PASSWORD=?* ]] || exit 1
+
+# Escape special characters for the sed replacement.
+pw=$(printf "%s" "$pw" | sed "s/[\\\\&|]/\\\\&/g")
+
+sed -i \
+  -e "s|^IMMICH_URL=.*|IMMICH_URL=http://192.168.1.10:2283|" \
+  -e "s|^EXTERNAL_IMMICH_URL=.*|EXTERNAL_IMMICH_URL=http://192.168.1.10:2283|" \
+  -e "s|^IMMICH_API_KEY=.*|IMMICH_API_KEY=|" \
+  -e "s|^DB_HOST=.*|DB_HOST=192.168.1.10|" \
+  -e "s|^DB_PORT=.*|DB_PORT=5432|" \
+  -e "s|^DB_USERNAME=.*|DB_USERNAME=immich|" \
+  -e "s|^DB_PASSWORD=.*|$pw|" \
+  -e "s|^DB_DATABASE_NAME=.*|DB_DATABASE_NAME=immich|" \
+  /opt/immich-tools_data/.env &&
+systemctl restart immich-tools
+'
+```
+
+This updates only the connection settings in the Tools LXC and leaves the existing Immich credentials and other Tools settings unchanged. The password is not printed. The example uses Immich account login (empty `IMMICH_API_KEY`).
+
+Check the service from the Proxmox host (adjust the Tools CT ID):
+
+```bash
+pct exec 101 -- systemctl status immich-tools --no-pager
+pct exec 101 -- curl -fsS http://127.0.0.1:8001/api/health
+```
+
 Open `http://<LXC-IP>:8001`. The health endpoint checks the web service, not database or login functionality. The installer does not change the existing Immich server.
 
 ## Updates
