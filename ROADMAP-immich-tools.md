@@ -91,10 +91,10 @@
 
 ## Optional - Reverse proxy (not an RC1 release blocker)
 
-- [ ] IPT-018 Document and verify an optional Caddy HTTPS reverse-proxy example for Immich and Immich Tools.
+- [x] IPT-018 Document and verify an optional Caddy HTTPS reverse-proxy example for Immich and Immich Tools.
   - After: IPT-009 and IPT-010 (working direct connections).
-  - Done: Both applications reachable via separate HTTPS hostnames using an existing local TLS certificate; application URL and cookie settings verified where required; anonymized example in the Immich Tools README.
-  - Scope: Optional manual configuration only; no Caddy dependency or changes to the installers. Certificate details, DNS and Caddy placement to be determined when this task is started.
+  - Verified: HTTPS endpoints and Tools integration. Confirmed `SECURE_COOKIE` handling in the [v0.26.0 cookie helper](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/lib/cookie.ts).
+  - [Optional HTTPS with Caddy](docs/immich-tools/README.md#optional-https-with-caddy) covers DNS, CA trust, application URLs and browser session checks. Manual configuration only. No installer dependency.
 
 ## Follow-up
 
