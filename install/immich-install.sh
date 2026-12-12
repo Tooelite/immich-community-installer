@@ -217,6 +217,21 @@ VCHORD_RELEASE="1.1.1"
 fetch_and_deploy_gh_release "VectorChord" "supervc-stack/VectorChord" "binary" "${VCHORD_RELEASE}" "/tmp" "postgresql-${ACTUAL_PG_VERSION}-vchord_*_$(arch_resolve).deb"
 
 sed -i "s/^#shared_preload.*/shared_preload_libraries = 'vchord.so'/" /etc/postgresql/${ACTUAL_PG_VERSION}/main/postgresql.conf
+
+# Bind configured LAN addresses only after ifupdown2 has initialized the network.
+PG_UNIT="postgresql@${ACTUAL_PG_VERSION}-main.service"
+PG_DROPIN="/etc/systemd/system/${PG_UNIT}.d/10-network-order.conf"
+PG_AFTER=$(systemctl show "$PG_UNIT" --property=After --value)
+if [[ " $PG_AFTER " != *" networking.service "* ]]; then
+  if [[ -e "$PG_DROPIN" || -L "$PG_DROPIN" ]]; then
+    msg_warn "Preserving $PG_DROPIN; $PG_UNIT lacks After=networking.service"
+  else
+    mkdir -p "${PG_DROPIN%/*}"
+    printf '[Unit]\nAfter=networking.service\n' >"$PG_DROPIN"
+    systemctl daemon-reload
+  fi
+fi
+
 systemctl restart postgresql.service
 PG_DB_NAME="immich" PG_DB_USER="immich" PG_DB_GRANT_SUPERUSER="true" PG_DB_SKIP_ALTER_ROLE="true" setup_postgresql_db
 
