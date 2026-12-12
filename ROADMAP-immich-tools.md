@@ -3,7 +3,7 @@
 ## Scope
 
 - Repository: Tooelite/immich-lxc-installers.
-- Branch: `feature/immich-tools-lxc`.
+- Integration branch: `main`; merge completed increments promptly.
 - Independent unprivileged LXC; no Docker; upstream Community Scripts Core.
 - Application baseline: Immich Power Tools v0.26.0; verify target Immich compatibility.
 - New paths: `ct/immich-tools.sh`, `install/immich-tools-install.sh`.
@@ -27,7 +27,7 @@
 
 - [ ] IPT-005 Implement CT script using existing Core provisioning and release helpers.
   - Requires: IPT-002, IPT-003.
-  - Done: Independent app slug, defaults, feature-branch origin and update entrypoint.
+  - Done: Independent app slug, defaults, repository origin and update entrypoint.
 - [ ] IPT-006 Implement install script using addon build sequence and minimal dependencies.
   - Requires: IPT-005.
   - Done: Frozen lockfile, complete standalone runtime, native modules, persistent configuration/database.
@@ -65,12 +65,12 @@
   - Requires: IPT-003.
   - Done: New repository name established; existing Immich install/update URLs checked; no broken references. Any Immich migration handled separately.
   - Partial: Rename confirmed (repository ID 1492272513 unchanged); raw URL and installed updater checks pending.
-- [ ] IPT-014 Review feature diff and install command.
+- [ ] IPT-014 Review RC1 installer diff and install command.
   - Requires: IPT-008, IPT-010, IPT-012, IPT-013, IPT-016.
   - Done: Only Immich Tools files and README split changed; existing Immich scripts/patches unchanged; main-origin installer/update verified; minimal usage instructions.
-- [ ] IPT-015 Merge RC1 into main after approval.
+- [ ] IPT-015 Release RC1 after approval.
   - Requires: IPT-014.
-  - Done: RC1 merged; application-specific release tag `immich-tools-v0.1.0-rc1`.
+  - Done: All RC1 changes integrated into main; application-specific release tag `immich-tools-v0.1.0-rc1`.
 
 ## Blockers
 
@@ -82,3 +82,4 @@
 
 - Mark complete only after the stated acceptance criterion is met; add commit SHA or concise verification result.
 - Update blockers in place. Next task = first open task with completed prerequisites and no active blocker.
+- Integrate completed increments into main; remove merged feature branches. No RC1 tag until IPT-015.
