@@ -1,4 +1,4 @@
-# Immich Tools LXC — RC1
+# Immich Tools LXC - RC1
 
 ## Scope
 
@@ -11,7 +11,7 @@
 - Periodic maintenance and distinct application release policies are defined in [AGENTS.md](AGENTS.md).
 - No new CI, test framework or application fork; reuse existing Core/addon mechanisms. Add custom logic only for a demonstrated installer gap.
 
-## M0 — Evidence
+## M0 - Evidence
 
 - [x] IPT-001 Inspect upstream Dockerfile: Bun frozen lockfile, Next.js standalone, static/public assets, migrations, native libSQL, node server.js.
   - Evidence: [v0.26.0 Dockerfile](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/Dockerfile).
@@ -26,7 +26,7 @@
   - Candidate table-level grants: CONNECT on Immich DB, USAGE on public, SELECT on asset, asset_exif, album, album_asset, album_user, person, asset_face, face_search, tag, "user"; no PG DML/DDL grants. Similar-face search requires existing vector support. Analysis only; not a new role requirement. IPT-009 reuses existing Immich credentials as in the upstream addon.
   - [Auth](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/handlers/serverUtils/user.utils.ts): Immich session by default, global API key optional and shared identity; SELECT 1 is checked before authenticated access. Static analysis only; runtime compatibility not proven.
 
-## M1 — Native installer
+## M1 - Native installer
 
 - [x] IPT-017 Maintain LXC resource recommendation and defaults.
   - Requires: IPT-002.
@@ -50,7 +50,7 @@
   - Done: Shell syntax valid; build, service startup and HTTP healthcheck successful with recommended resources.
   - Status: Completed.
 
-## M2 — Integration
+## M2 - Integration
 
 - [x] IPT-009 Configure PostgreSQL connectivity to existing Immich.
   - Requires: IPT-004, IPT-008.
@@ -61,7 +61,7 @@
   - Done: Authentication and application integration functional.
   - Status: Completed.
 
-## M3 — Update
+## M3 - Update
 
 - [x] IPT-011 Implement native update using Core release helpers.
   - Requires: IPT-006, IPT-007.
@@ -89,7 +89,7 @@
   - Requires: IPT-014.
   - Status: RC1 approved; tag `immich-tools-v0.1.0-rc1` pending.
 
-## Optional — Reverse proxy (not an RC1 release blocker)
+## Optional - Reverse proxy (not an RC1 release blocker)
 
 - [ ] IPT-018 Document and verify an optional Caddy HTTPS reverse-proxy example for Immich and Immich Tools.
   - After: IPT-009 and IPT-010 (working direct connections).

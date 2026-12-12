@@ -10,7 +10,7 @@ Applies to the two maintained installers in this fork. Read this file before cha
 - The two CT scripts must use the same explicit immutable Community Scripts Core commit in `COMMUNITY_SCRIPTS_CORE_URL`, not `main`. The generated `/usr/bin/update` must use that pin for `misc/update.sh`. A changed pin is an intentional maintenance decision, never an automatic side effect of an update or upstream sync.
 - Do not publish private conversation content, quotations, participant references, internal collaboration details, raw private logs, real addresses, credentials or other private test-system data in commits, READMEs or roadmaps. Do not publish concrete private test scenarios, test dates, measurements from private systems or descriptions of private testing, even when anonymized or paraphrased. Keep READMEs limited to product behavior, requirements, installation, configuration and usage. Roadmaps may track task completion and remaining technical work, without recounting private tests.
 
-## Periodic maintenance — both installers
+## Periodic maintenance - both installers
 
 Perform an individual, manual maintenance review approximately monthly to keep divergence manageable, and additionally when relevant upstream releases or fixes appear. A repository-wide commit gap alone does not establish that either installer is affected; inspect relevant changes individually before deciding what to adopt. Agents may assist with this review, but fully automated synchronization, scheduled automation and deployment are outside the current project scope. The cadence does not grant permission to deploy new Immich releases or modify live LXCs.
 
@@ -20,7 +20,7 @@ Perform an individual, manual maintenance review approximately monthly to keep d
 4. Check the actual diff, Bash syntax of changed scripts, matching Core pins, canonical origins, and relevant existing checks. Check changed installation or update behavior in an LXC when needed and available; reuse existing checks. Do not invent test results. Preserve current data and config.
 5. Update the app README and relevant roadmap, with upstream commits/tags or blob IDs reviewed, the changes accepted/deferred and concise verification status (no private test details). Integrate reviewed increments in main; do not publish an application-specific release tag without the applicable approval. No automatic upstream sync, forced release promotion or automatic deployment.
 
-## Immich — patch of the existing Community LXC installer
+## Immich - patch of the existing Community LXC installer
 
 - Sources of truth: [upstream CT](https://github.com/community-scripts/ProxmoxVE/blob/main/ct/immich.sh), [upstream install](https://github.com/community-scripts/ProxmoxVE/blob/main/install/immich-install.sh), [Immich upstream releases](https://github.com/immich-app/immich/releases).
 - Follow the upstream native Community LXC installer, retaining only the necessary fork differences. Compare both upstream scripts with `ct/immich.sh` and `install/immich-install.sh`. Preserve the asset-protection patch, explicit deletion behavior, optional read-only SSHFS, fork/release checks and existing patch digest handling.
@@ -28,7 +28,7 @@ Perform an individual, manual maintenance review approximately monthly to keep d
 - Normal `update` uses only the fork-selected Immich release and matching patch; a changed patch digest can require a rebuild even without a new release. Preserve the existing source patch checks and avoid unpatched application upgrades.
 - Documentation: [Immich README](docs/immich/README.md).
 
-## Immich Tools — standalone LXC port of the native bare-metal installer
+## Immich Tools - standalone LXC port of the native bare-metal installer
 
 - Sources of truth: [Community native addon](https://github.com/community-scripts/ProxmoxVE/blob/main/tools/addon/immich-power-tools.sh), [Immich Power Tools releases](https://github.com/immich-power-tools/immich-power-tools/releases), and the upstream release's build files and dependency lockfile. The Community addon is a native bare-metal installation reference, **not** an existing standalone Community LXC to patch.
 - Port relevant native build/service/dependency changes into `ct/immich-tools.sh` and `install/immich-tools-install.sh`. Preserve independent LXC operation, remote Immich HTTP/PostgreSQL connection, existing credentials, non-root service, persistent `/opt/immich-tools_data` config/SQLite and staged runtime updates. Do not add a local Immich installation or create new DB roles.
