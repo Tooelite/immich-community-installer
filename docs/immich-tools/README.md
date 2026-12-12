@@ -2,7 +2,7 @@
 
 Standalone native [Immich Power Tools](https://github.com/immich-power-tools/immich-power-tools) installer for Proxmox VE.
 
-Status: RC1 in development. Clean LXC installation and initial service health verified; Immich integration and update testing pending.
+Status: RC1 in development. Clean LXC installation, service health and representative Immich integration verified; update testing pending.
 
 ## Recommended LXC settings
 
@@ -56,7 +56,7 @@ Before configuring the Tools LXC, check the existing Immich database server:
 - Reuse the existing Immich database credentials from `/opt/immich/.env`, as the upstream Community Scripts addon does. No new database role or grants are required for this setup. Restrict network access to the Tools LXC; the existing database account may have elevated privileges.
 - In the Tools configuration, use the reachable database server address for `DB_HOST`, not the Immich server's local loopback address.
 
-The installer does not modify the existing Immich server or its database configuration. The cross-LXC database connection is still being validated for RC1.
+The installer does not modify the existing Immich server or its database configuration. The cross-LXC database connection was verified on 2026-12-12 using the existing Immich credentials.
 
 ### Configure Immich Tools
 
@@ -116,6 +116,8 @@ pct exec 101 -- curl -fsS http://127.0.0.1:8001/api/health
 ```
 
 Open `http://<LXC-IP>:8001`. The health endpoint checks the web service, not database or login functionality. The installer does not change the existing Immich server.
+
+The integration smoke test passed on 2026-12-12: Immich account login, Manage Albums (including thumbnail and size), and test-image deletion through Immich Power Tools with verification and restoration in Immich.
 
 ### Optional AI query parsing
 
