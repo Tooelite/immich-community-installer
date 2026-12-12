@@ -30,7 +30,7 @@
 - [x] IPT-017 Maintain LXC resource recommendation and defaults.
   - Requires: IPT-002.
   - Done: CPU/RAM/disk defaults match CT script and README; build/update RAM floor enforced; runtime figures only after measurement.
-  - Evidence: `1e83046`; 2 vCPU / 4096 MiB / 12 GiB / Debian 13 match README; RAM floor from addon, CPU/disk defaults from [Vane](https://github.com/community-scripts/ProxmoxVE/blob/main/ct/vane.sh). Runtime sufficiency pending IPT-008.
+  - Evidence: `1e83046`; 2 vCPU / 4096 MiB / 12 GiB / Debian 13 match README; RAM floor from addon, CPU/disk defaults from [Vane](https://github.com/community-scripts/ProxmoxVE/blob/main/ct/vane.sh). Clean install and initial runtime verified in IPT-008; integrated workload and update resource requirements still untested.
 
 - [x] IPT-005 Implement CT script using existing Core provisioning and release helpers.
   - Requires: IPT-002, IPT-003.
@@ -39,14 +39,15 @@
 - [x] IPT-006 Implement install script using addon build sequence and minimal dependencies.
   - Requires: IPT-005.
   - Done: Frozen lockfile, complete standalone runtime, native modules, persistent configuration/database.
-  - Evidence: `1e83046`; addon build sequence retained, both Bash scripts pass `bash -n` (local files matched Git blob hashes). Latest release checked: v0.26.0. Build not executed.
+  - Evidence: `1e83046`; addon build sequence retained, both Bash scripts verified with `bash -n` on 2026-12-12 (local Git blob hashes `a36b70b8b16ed0a4258cb4ccfa4d2084b807b729` and `8b56f25a7253deb3266987e19ae9fc8740d6a195`). v0.26.0 build successful in IPT-008.
 - [x] IPT-007 Configure non-root systemd service and external Immich connection.
   - Requires: IPT-004, IPT-006.
   - Done: No local Immich/DB prerequisite; secrets protected; network configuration explicit.
   - Evidence: `1e83046`; independent systemd service, persistent environment file and SQLite path; remote parameters supplied after install.
-- [ ] IPT-008 Verify clean LXC install.
+- [x] IPT-008 Verify clean LXC install.
   - Requires: IPT-007.
-  - Done: Shell syntax valid; build, service startup and HTTP healthcheck successful; confirm recommended resources suffice.
+  - Done: Shell syntax valid; build, service startup and HTTP healthcheck successful with recommended resources.
+  - Evidence: 2026-12-12 user-run clean unprivileged Debian 13 LXC on PVE 9.3.1, 2 vCPU / 4096 MiB / 12 GiB; v0.26.0, Node 24.24.0, Bun 1.4.5, Next.js 15.5.28. Installer completed; systemd enabled and active, ready in 326 ms, `/api/health` returned healthy, no errors in initial service journal. Idle snapshot: 125 MiB LXC RAM used, service 102.9 MiB (411.9 MiB service peak), zero swap used; root filesystem 1.4 GiB used (12%). Build peak not measured. Immich integration and update/restart not yet tested. Verbose output sometimes joins status text and command output, also in Core; non-blocking upstream build/OS notices.
 
 ## M2 — Integration
 
@@ -75,7 +76,7 @@
 - [ ] IPT-013 Verify installer and updater repository origin.
   - Requires: IPT-003.
   - Done: Canonical installer and update URLs verified; no broken references.
-  - Partial: Canonical Immich origin implemented in `48df7a1`; Immich Tools origin implemented in `1e83046`; live LXC verification pending.
+  - Partial: Canonical Immich origin implemented in `48df7a1`; Immich Tools origin implemented in `1e83046`; clean install log confirms fork origin; generated updater still needs live verification.
 - [ ] IPT-014 Review RC1 installer diff and install command.
   - Requires: IPT-008, IPT-010, IPT-012, IPT-013, IPT-016, IPT-017.
   - Done: Existing Immich build and patches unchanged; main-origin installer/update verified; minimal usage instructions.
@@ -86,11 +87,11 @@
 ## Blockers
 
 - IPT-009: Candidate read-only grants identified; actual target Immich schema/version and network topology unverified.
-- IPT-008 / IPT-010 / IPT-012: Proxmox test LXC and Immich test instance required. Both scripts pass Bash syntax checks; no LXC build or service test performed.
+- IPT-010 / IPT-012: Immich integration, restart and update/recovery testing outstanding; clean LXC installation passed.
 - IPT-013: Live LXC updater and canonical raw URL reachability not yet verified.
 
 ## Tracking
 
 - Mark complete only after the stated acceptance criterion is met; add commit SHA or concise verification result. Review each installer change against existing Core/addon mechanisms; remove unnecessary deviations.
-- Update blockers in place. Next task = IPT-008: clean Proxmox LXC installation; then IPT-009/010 integration. Continue with update validation in IPT-012.
+- Update blockers in place. Next task = IPT-009/010: PostgreSQL and API integration. Continue with update validation in IPT-012.
 - Integrate completed increments into main; remove merged feature branches. No RC1 tag until IPT-015.
