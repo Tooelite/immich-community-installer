@@ -70,7 +70,7 @@
 - [ ] IPT-012 Verify restart, update and recovery.
   - Requires: IPT-010, IPT-011.
   - Done: Service survives restart; update retains data; previous working state recoverable.
-  - Partial: 2026-12-12 user-run direct fork CT update invocation completed with `No update available: immich-tools (0.26.0)` and `Cleaned`. No-release update path passed; actual release replacement and recovery remain untested.
+  - Partial: 2026-12-12 user-run direct fork CT update invocation completed with `No update available: immich-tools (0.26.0)` and `Cleaned`. No-release update path passed; subsequent normal console `update` also succeeded according to user confirmation. Actual release replacement and recovery remain untested.
 
 ## RC1
 
@@ -80,7 +80,7 @@
 - [ ] IPT-013 Verify installer and updater repository origin.
   - Requires: IPT-003.
   - Done: Canonical installer and update URLs verified, both installers use the same deliberately maintained Core pin, generated updaters retain/refresh it, and both perform the fork freshness check before installation/update; no broken references.
-  - Partial: Canonical Immich origin implemented in `48df7a1`; Immich Tools origin implemented in `1e83046`. Clean install log and user-provided Tools `/usr/bin/update` confirm the fork URL. Reviewed Core `misc/update.sh` (blob `2398726e7d476a737ec9ac233ef1464a1d1caf00`): script lookup and download both use the exported `COMMUNITY_SCRIPTS_URL`; the generated fallback uses the same URL. Shared Core and upstream application releases remain intentional dependencies. 2026-12-12 user-provided Tools `/usr/bin/update` after direct fork CT invocation confirms canonical fork URL, pinned Core URL, correct app slug/name and fork fallback, despite no new application release. Normal console `update` invocation and existing Immich LXC pin migration remain to verify.
+  - Partial: Canonical Immich origin implemented in `48df7a1`; Immich Tools origin implemented in `1e83046`. Clean install log and user-provided Tools `/usr/bin/update` confirm the fork URL. Reviewed Core `misc/update.sh` (blob `2398726e7d476a737ec9ac233ef1464a1d1caf00`): script lookup and download both use the exported `COMMUNITY_SCRIPTS_URL`; the generated fallback uses the same URL. Shared Core and upstream application releases remain intentional dependencies. 2026-12-12 user-provided Tools `/usr/bin/update` after direct fork CT invocation confirms canonical fork URL, pinned Core URL, correct app slug/name and fork fallback, despite no new application release. Subsequent normal console `update` succeeded according to user confirmation; existing Immich LXC pin migration remains to verify.
 - [ ] IPT-014 Review RC1 installer diff and install command.
   - Requires: IPT-008, IPT-010, IPT-012, IPT-013, IPT-016, IPT-017.
   - Done: Existing Immich build and patches unchanged; main-origin installer/update verified; minimal usage instructions.
@@ -98,7 +98,7 @@
 ## Blockers
 
 - IPT-012: Update/recovery testing outstanding; clean LXC installation, service restart, login and representative read/write operations passed.
-- IPT-013: Both CT scripts now pin Core `12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854` and refresh mismatched updater origins/pins via the existing Core generator. The pinned bootstrap, host-to-LXC Core URL propagation, and generator were reviewed in source. The Immich fork-comparison guard is also used in Immich Tools; both warn and require confirmation when behind or the check fails. GitHub comparison returned a valid behind count during source review. Tools LXC generated updater pin verified live after direct fork CT invocation; normal console `update` and Immich LXC migration remain pending. The fork guard output was not included in the submitted excerpt.
+- IPT-013: Both CT scripts now pin Core `12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854` and refresh mismatched updater origins/pins via the existing Core generator. The pinned bootstrap, host-to-LXC Core URL propagation, and generator were reviewed in source. The Immich fork-comparison guard is also used in Immich Tools; both warn and require confirmation when behind or the check fails. GitHub comparison returned a valid behind count during source review. Tools LXC generated updater pin verified live after direct fork CT invocation; normal console `update` also confirmed successful by the user. Immich LXC migration remains pending. Detailed fork guard output was not submitted.
 
 ## Tracking
 
