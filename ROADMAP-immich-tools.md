@@ -84,6 +84,13 @@
   - Requires: IPT-014.
   - Done: All RC1 changes integrated into main; application-specific release tag `immich-tools-v0.1.0-rc1`.
 
+## Optional — Reverse proxy (not an RC1 release blocker)
+
+- [ ] IPT-018 Document and verify an optional Caddy HTTPS reverse-proxy example for Immich and Immich Tools.
+  - After: IPT-009 and IPT-010 (working direct connections).
+  - Done: Both applications reachable via separate HTTPS hostnames using an existing local TLS certificate; application URL and cookie settings verified where required; anonymized example in the Immich Tools README.
+  - Scope: Optional manual configuration only; no Caddy dependency or changes to the installers. Certificate details, DNS and Caddy placement to be determined when this task is started.
+
 ## Blockers
 
 - IPT-009: Candidate read-only grants identified; actual target Immich schema/version and network topology unverified.
