@@ -50,7 +50,8 @@ If the storage becomes temporarily unavailable, the patched automatic removal pa
 Run on the Proxmox VE host:
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main/ct/immich.sh)"
+COMMUNITY_SCRIPTS_URL=https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main \
+  bash -c "$(curl -fsSL https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main/ct/immich.sh)"
 ```
 
 Use `update` inside the Immich container. The generated update entrypoint is intended to load this fork's Immich script while continuing to use the unchanged Community Scripts core. To inspect its configured origin without running an update:
@@ -59,7 +60,7 @@ Use `update` inside the Immich container. The generated update entrypoint is int
 cat "$(command -v update)"
 ```
 
-The script URL should point to `https://raw.githubusercontent.com/Tooelite/immich-community-installer/main`.
+New installations use `https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main`. Existing installations may still reference `https://raw.githubusercontent.com/Tooelite/immich-community-installer/main`; legacy update URL compatibility is not yet verified.
 
 Installation and updates check whether the installer fork is behind Community Scripts. If it is behind or the check fails, continuing requires explicit confirmation. The installer does not synchronize the fork.
 
