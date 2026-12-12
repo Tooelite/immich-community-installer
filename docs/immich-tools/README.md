@@ -2,7 +2,7 @@
 
 Standalone native [Immich Power Tools](https://github.com/immich-power-tools/immich-power-tools) installer for Proxmox VE.
 
-Status: RC1 in development. Installer implemented; clean LXC installation and Immich integration not yet verified.
+Status: RC1 in development. Clean LXC installation and initial service health verified; Immich integration and update testing pending.
 
 ## Recommended LXC settings
 
@@ -15,6 +15,8 @@ Status: RC1 in development. Installer implemented; clean LXC installation and Im
 | Container | Unprivileged |
 
 The upstream [Community Scripts addon](https://github.com/community-scripts/ProxmoxVE/blob/main/tools/addon/immich-power-tools.sh) requires at least 4096 MiB RAM for a source build. Installation and updates both build the application. CPU and disk defaults follow the comparable [Vane standalone Next.js installer](https://github.com/community-scripts/ProxmoxVE/blob/main/ct/vane.sh). These are starting defaults, not measured minimum requirements. Keep 4096 MiB RAM configured for builds and updates.
+
+A clean installation of v0.26.0 on PVE 9.3.1 (Debian 13, unprivileged, 2 vCPU, 4096 MiB RAM, 12 GiB disk) completed successfully on 2026-12-12. Before connecting Immich, the initial idle snapshot showed 125 MiB LXC RAM used, 102.9 MiB service memory and 1.4 GiB root filesystem usage (12%). Build peak memory, integrated workload and update resource requirements have not been measured.
 
 ### Advanced installer settings
 
