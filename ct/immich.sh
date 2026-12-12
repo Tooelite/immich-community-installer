@@ -4,11 +4,14 @@ RELEASE="v3.4.2"
 readonly RELEASE
 # bash -c has no checkout path for the core to infer its origin from.
 # Set the scripts origin before bootstrap; keep the upstream core unchanged.
-export COMMUNITY_SCRIPTS_URL="${COMMUNITY_SCRIPTS_URL:-https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main}"
-# Preserve custom origins, but migrate the renamed repository’s legacy main URL.
-if [[ "${COMMUNITY_SCRIPTS_URL%/}" == "https://raw.githubusercontent.com/Tooelite/immich-community-installer/main" ]]; then
-  export COMMUNITY_SCRIPTS_URL="https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main"
-fi
+IMMICH_FORK="https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main"
+export COMMUNITY_SCRIPTS_URL="${COMMUNITY_SCRIPTS_URL:-$IMMICH_FORK}"
+# Keep explicit custom origins, but never let upstream main bypass the fork patch.
+case "${COMMUNITY_SCRIPTS_URL%/}" in
+  https://raw.githubusercontent.com/Tooelite/immich-community-installer/main|https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main)
+    COMMUNITY_SCRIPTS_URL="$IMMICH_FORK"
+    ;;
+esac
 
 _cs_boot="${COMMUNITY_SCRIPTS_CORE_DIR:-$(dirname "${BASH_SOURCE[0]}")/../../core}/core/build.func"
 source "$_cs_boot" 2>/dev/null || source <(curl -fsSL "${COMMUNITY_SCRIPTS_CORE_URL:-https://raw.githubusercontent.com/community-scripts/core/main}/core/build.func")
@@ -189,6 +192,11 @@ immich_sshfs_configure() {
   immich_sshfs_mount
 }
 
+if command -v pveversion >/dev/null 2>&1 && ! dpkg --compare-versions "$(_pve_version)" ge 9.1; then
+  msg_error "Immich requires Proxmox VE 9.1 or newer on the host."
+  exit 1
+fi
+
 immich_check_fork || exit 1
 # Require a matching patch before start() can create a container or run an update.
 if ! IMMICH_PATCH_HELPER="$(_cs_fetch_text "patches/immich/release-gate.sh")" || [[ -z "$IMMICH_PATCH_HELPER" ]]; then
@@ -226,6 +234,11 @@ function update_script() {
     exit
   fi
 
+  # Core preserves an existing entrypoint, even after a manual switch to this fork.
+  if ! grep -Fxq "export COMMUNITY_SCRIPTS_URL=\"$COMMUNITY_SCRIPTS_URL\"" /usr/bin/update; then
+    write_update_entrypoint immich immich "$COMMUNITY_SCRIPTS_URL" || exit 1
+  fi
+
   # Check the release and patch digest before changing packages or stopping services.
   # The core's pending marker handles interrupted deployments, including patch-only updates.
   local update_required=0 check_rc installed
@@ -249,6 +262,8 @@ function update_script() {
     # This directory holds build sources, not the running app. Validate before APT changes.
     FORCE_UPDATE=1 CLEAN_INSTALL=1 fetch_and_deploy_gh_release "Immich" "immich-app/immich" "tarball" "$RELEASE" "$SRC_DIR"
     immich_apply_patch "$RELEASE" "$SRC_DIR" || exit 1
+    # The LXC cannot query pveversion. Verify unpacking before regular package upgrades and service changes.
+    fetch_prebuilt_libs
   fi
 
   if ! grep -qsE '^[[:space:]]*Suites:.*(^|[[:space:]])testing([[:space:]]|$)' /etc/apt/sources.list.d/*.sources; then
@@ -335,7 +350,6 @@ EOF
 
   if ((update_required)); then
     msg_warn "The update takes 5-15 minutes, do not interrupt it"
-    fetch_prebuilt_libs
     INSTALL_DIR="/opt/${APP}"
     UPLOAD_DIR="$(sed -n '/^IMMICH_MEDIA_LOCATION/s/[^=]*=//p' /opt/immich/.env)"
     APP_DIR="${INSTALL_DIR}/app"
@@ -637,10 +651,6 @@ EOF
     fi
     systemctl restart immich-ml immich-web
     [[ -f /etc/systemd/system/immich-proxy.service ]] && systemctl restart immich-proxy
-    # Only migrate an entrypoint which still points elsewhere.
-    if ! grep -Fxq "export COMMUNITY_SCRIPTS_URL=\"$COMMUNITY_SCRIPTS_URL\"" /usr/bin/update; then
-      write_update_entrypoint "immich" "immich" "$COMMUNITY_SCRIPTS_URL"
-    fi
     # Record the patch only after the new services have started.
     printf '%s\n' "$IMMICH_PATCH_SHA256" >~/.immich_patch_sha256
     msg_ok "Updated successfully!"
@@ -680,7 +690,7 @@ function fetch_prebuilt_libs() {
   fi
   if ! $STD umoci unpack --rootless --image "${oci_dir}:img" "$PREBUILT_BUNDLE"; then
     rm -rf "$oci_dir" "$PREBUILT_BUNDLE"
-    msg_error "Could not unpack Immich's base image. Immich was not updated."
+    msg_error "Could not unpack Immich's base image. Check for Proxmox VE 9.1 or newer on the host. Immich was not updated."
     exit 105
   fi
   rm -rf "$oci_dir"
