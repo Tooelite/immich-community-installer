@@ -4,7 +4,7 @@ Standalone native [Immich Power Tools](https://github.com/immich-power-tools/imm
 
 Status: RC1 in development. Installer implemented; clean LXC installation and Immich integration not yet verified.
 
-## LXC resources
+## Recommended LXC settings
 
 | Resource | Recommended starting configuration |
 | --- | --- |
@@ -15,6 +15,24 @@ Status: RC1 in development. Installer implemented; clean LXC installation and Im
 | Container | Unprivileged |
 
 The upstream [Community Scripts addon](https://github.com/community-scripts/ProxmoxVE/blob/main/tools/addon/immich-power-tools.sh) requires at least 4096 MiB RAM for a source build. Installation and updates both build the application. CPU and disk defaults follow the comparable [Vane standalone Next.js installer](https://github.com/community-scripts/ProxmoxVE/blob/main/ct/vane.sh). These are starting defaults, not measured minimum requirements. Keep 4096 MiB RAM configured for builds and updates.
+
+### Advanced installer settings
+
+Keep the standard Community Scripts settings. Immich Power Tools does not require additional devices, filesystem mounts or host-side hooks.
+
+| Installer option | Recommended value |
+| --- | --- |
+| FUSE support | No |
+| TUN/TAP device support | No |
+| Nesting | Yes (Community default) |
+| GPU passthrough | No |
+| APT Cacher-NG proxy | No, unless already used in your network |
+| HTTP/HTTPS proxy | No, unless required by your network |
+| Container protection | No (optional for production) |
+| Console mode | `tty` |
+| Device node creation (mknod) | No |
+| Allowed filesystem mounts | Empty (none) |
+| Post-install hook (host) | Empty (none) |
 
 ## Installation (development preview)
 
