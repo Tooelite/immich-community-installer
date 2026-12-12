@@ -7,7 +7,7 @@
 - Independent unprivileged LXC; no Docker; upstream Community Scripts Core.
 - Application baseline: Immich Power Tools v0.26.0; verify target Immich compatibility.
 - New paths: `ct/immich-tools.sh`, `install/immich-tools-install.sh`.
-- Existing Immich application build and patches remain unchanged; repository-origin migration handled separately (`48df7a1`).
+- Existing Immich application build and patches remain unchanged.
 - No new CI, test framework or application fork.
 
 ## M0 — Evidence
@@ -61,13 +61,13 @@
 - [x] IPT-016 Separate application READMEs and root installer index.
   - Evidence: `72213c4`, `2fa627c`, `d96ca5c`, `6deb6b5`. Existing Immich documentation moved; upstream linked.
 
-- [ ] IPT-013 Verify repository origin and rename compatibility.
+- [ ] IPT-013 Verify installer and updater repository origin.
   - Requires: IPT-003.
-  - Done: New repository name established; existing Immich install/update URLs checked; no broken references. Any Immich migration handled separately.
-  - Partial: Rename confirmed (repository ID 1492272513 unchanged); canonical origin and legacy override migration implemented in `48df7a1`; local updater migration documented in `01e71b3`. Live LXC verification pending.
+  - Done: Canonical installer and update URLs verified; no broken references.
+  - Partial: Canonical repository origin implemented in `48df7a1`; live LXC verification pending.
 - [ ] IPT-014 Review RC1 installer diff and install command.
   - Requires: IPT-008, IPT-010, IPT-012, IPT-013, IPT-016.
-  - Done: Only Immich Tools files and documentation changed since the Immich origin migration; existing Immich build and patches unchanged; main-origin installer/update verified; minimal usage instructions.
+  - Done: Existing Immich build and patches unchanged; main-origin installer/update verified; minimal usage instructions.
 - [ ] IPT-015 Release RC1 after approval.
   - Requires: IPT-014.
   - Done: All RC1 changes integrated into main; application-specific release tag `immich-tools-v0.1.0-rc1`.
@@ -76,7 +76,7 @@
 
 - IPT-009: SQL grants, target Immich version and database topology unverified.
 - IPT-008 / IPT-010 / IPT-012: Proxmox test LXC and Immich test instance required.
-- IPT-013: Live LXC updater migration and new raw URL reachability not yet verified; manual migration documented.
+- IPT-013: Live LXC updater and canonical raw URL reachability not yet verified.
 
 ## Tracking
 
