@@ -115,6 +115,69 @@ pct exec 101 -- curl -fsS http://127.0.0.1:8001/api/health
 
 Open `http://<LXC-IP>:8001`. The health endpoint checks the web service, not database or login functionality. The installer does not change the existing Immich server.
 
+### Optional HTTPS with Caddy
+
+Start with working Immich API and PostgreSQL connections. Replace the example names below. In local DNS, point both client-facing names to Caddy. The Tools LXC must also resolve and reach the Immich HTTPS name. Caddy must resolve the backend names directly to the respective application servers to avoid a proxy loop.
+
+Add these sites to the existing Caddyfile on the proxy host:
+
+```caddyfile
+photos.example.test {
+    tls internal
+    reverse_proxy immich-backend.example.test:2283
+}
+
+tools.example.test {
+    tls internal
+    reverse_proxy tools-backend.example.test:8001
+}
+```
+
+This example uses [Caddy's internal CA](https://caddyserver.com/docs/running#local-https-with-systemd). Reuse the site's existing TLS configuration if appropriate. TLS terminates at Caddy. The backend connections use HTTP on a trusted network. Keep PostgreSQL on its existing direct connection.
+
+Validate and reload on the Caddy host:
+
+```bash
+caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+```
+
+For a private CA, establish trust on client devices and in the Tools LXC. Obtain only the public root certificate through a trusted channel and verify its SHA-256 fingerprint against the CA host. Keep the private key on the CA host. To trust that CA system-wide on Debian, run the following as root in the Tools LXC from the directory containing the verified certificate:
+
+```bash
+install -m 0644 root.crt /usr/local/share/ca-certificates/caddy-local-root.crt
+update-ca-certificates
+runuser -u immich-tools -- env NODE_USE_SYSTEM_CA=1 node -e '
+  fetch("https://photos.example.test/api/server/ping")
+    .then(async r => {
+      if (!r.ok || (await r.json()).res !== "pong") throw Error("Immich ping failed");
+      console.log("Immich API reachable");
+    }).catch(e => { console.error(e); process.exitCode = 1; });'
+```
+
+[`NODE_USE_SYSTEM_CA=1`](https://nodejs.org/api/cli.html#node_use_system_ca1) requires a supported Node.js release (22.19+ on 22.x or 24.6+ on 24.x). Omit the private CA steps and this variable if Node.js already trusts the issuer.
+
+Back up `/opt/immich-tools_data/.env` securely. Edit the existing keys in place, adding missing ones once. Preserve all database and authentication credentials.
+
+```dotenv
+IMMICH_URL=https://photos.example.test
+EXTERNAL_IMMICH_URL=https://photos.example.test
+POWER_TOOLS_ENDPOINT_URL=https://tools.example.test
+NODE_USE_SYSTEM_CA=1
+SECURE_COOKIE=true
+```
+
+Tools uses `IMMICH_URL` for API calls and `EXTERNAL_IMMICH_URL` for browser links. `POWER_TOOLS_ENDPOINT_URL` determines the base URL for share links and OAuth callbacks. If using OAuth, register `https://tools.example.test/api/auth/oauth/callback` with the provider. With secure cookies enabled, use HTTPS for browser sessions.
+
+Restart only Immich Tools in its LXC. Once the service is ready, check both endpoints:
+
+```bash
+systemctl restart immich-tools
+curl -fsS https://photos.example.test/api/server/ping
+curl -fsS https://tools.example.test/api/health
+```
+
+Expect `pong` from Immich and `healthy` from Tools. Sign in at the Tools HTTPS address, reload the page and open Manage Albums. In browser developer tools, confirm the session cookie has the Secure flag. Keep certificate verification enabled throughout.
+
 ### Optional AI query parsing
 
 The Find Assets view requires an OpenAI-compatible API for AI query parsing. If `AI_API_KEY` and `AI_MODEL` are not configured in `/opt/immich-tools_data/.env`, the view displays "AI parsing is not enabled". This is expected and does not indicate an installer failure. AI configuration is optional for the basic Immich integration; use Manage Albums or other non-AI views to test the connection instead.
