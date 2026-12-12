@@ -490,7 +490,9 @@ EOF
 chmod +x "$ML_DIR"/ml_start.sh "$APP_DIR"/bin/start.sh
 ln -sf "$APP_DIR"/cli/bin/immich /usr/bin/immich
 ln -sf "$APP_DIR"/bin/immich-admin /usr/bin/immich-admin
-cat <<EOF >/etc/systemd/system/immich-web.service
+if [[ ! -e /etc/systemd/system/immich-web.service && ! -L /etc/systemd/system/immich-web.service ]] &&
+  ! systemctl cat immich-web.service >/dev/null 2>&1; then
+  cat <<EOF >/etc/systemd/system/immich-web.service
 [Unit]
 Description=Immich Web Service
 After=network.target
@@ -513,7 +515,10 @@ StandardError=append:/var/log/immich/web.log
 [Install]
 WantedBy=multi-user.target
 EOF
-cat <<EOF >/etc/systemd/system/immich-ml.service
+fi
+if [[ ! -e /etc/systemd/system/immich-ml.service && ! -L /etc/systemd/system/immich-ml.service ]] &&
+  ! systemctl cat immich-ml.service >/dev/null 2>&1; then
+  cat <<EOF >/etc/systemd/system/immich-ml.service
 [Unit]
 Description=Immich Machine-Learning
 After=network.target
@@ -534,6 +539,7 @@ StandardError=append:/var/log/immich/ml.log
 [Install]
 WantedBy=multi-user.target
 EOF
+fi
 chown -R immich:immich /var/log/immich
 # chown excluding upload dir contents (may be a mount with restricted permissions)
 chown immich:immich "$INSTALL_DIR"
