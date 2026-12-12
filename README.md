@@ -5,7 +5,7 @@ Native Proxmox VE installers based on [Community Scripts](https://github.com/com
 | Installer | Documentation |
 | --- | --- |
 | Immich — asset protection and optional read-only SSHFS | [Immich](docs/immich/README.md) |
-| Immich Tools — standalone Immich Power Tools (in development) | [Immich Tools](docs/immich-tools/README.md) |
+| Immich Tools — standalone Immich Power Tools (RC1) | [Immich Tools](docs/immich-tools/README.md) |
 
 ## Community Scripts Core maintenance
 

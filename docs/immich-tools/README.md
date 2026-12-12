@@ -2,7 +2,7 @@
 
 Standalone native [Immich Power Tools](https://github.com/immich-power-tools/immich-power-tools) installer for Proxmox VE.
 
-Status: Development preview.
+Status: v0.1.0-rc1.
 
 ## Recommended LXC settings
 
@@ -34,7 +34,7 @@ Keep the standard Community Scripts settings. Immich Power Tools does not requir
 | Allowed filesystem mounts | Empty (none) |
 | Post-install hook (host) | Empty (none) |
 
-## Installation (development preview)
+## Installation
 
 Run on the Proxmox VE host:
 

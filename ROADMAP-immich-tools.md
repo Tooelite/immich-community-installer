@@ -70,7 +70,7 @@
 - [ ] IPT-012 Verify restart, update and recovery.
   - Requires: IPT-010, IPT-011.
   - Done: Service survives restart; update retains data; previous working state recoverable.
-  - Remaining: Application-version upgrade and backup restoration.
+  - Remaining: Application-version upgrade and backup restoration (post-RC1).
 
 ## RC1
 
@@ -81,13 +81,13 @@
   - Requires: IPT-003.
   - Done: Canonical installer and update URLs verified, both installers use the same deliberately maintained Core pin, generated updaters retain/refresh it, and both perform the fork freshness check before installation/update; a cancelled application update must not leave the stored Core pin stale or floating; no broken references.
   - Evidence: `48df7a1`, `1e83046`, `783edbf`, `8795b77`.
-- [ ] IPT-014 Review RC1 installer diff and install command.
-  - Requires: IPT-008, IPT-010, IPT-012, IPT-013, IPT-016, IPT-017.
+- [x] IPT-014 Review RC1 installer diff and install command.
+  - Requires: IPT-008, IPT-010, IPT-013, IPT-016, IPT-017.
   - Done: Existing Immich build and patches unchanged; main-origin installer/update verified; minimal usage instructions.
-  - Review: Installer diff, both Tools scripts' Bash syntax and release-check return codes verified. Existing Immich install script and patches unchanged. IPT-012 remains open.
+  - Review: Installer diff, both Tools scripts' Bash syntax and release-check return codes verified. Existing Immich install script and patches unchanged. IPT-012 is deferred until the next application release.
 - [ ] IPT-015 Release RC1 after approval.
   - Requires: IPT-014.
-  - Done: All RC1 changes integrated into main; application-specific release tag `immich-tools-v0.1.0-rc1`.
+  - Status: RC1 approved; tag `immich-tools-v0.1.0-rc1` pending.
 
 ## Optional — Reverse proxy (not an RC1 release blocker)
 
@@ -96,12 +96,12 @@
   - Done: Both applications reachable via separate HTTPS hostnames using an existing local TLS certificate; application URL and cookie settings verified where required; anonymized example in the Immich Tools README.
   - Scope: Optional manual configuration only; no Caddy dependency or changes to the installers. Certificate details, DNS and Caddy placement to be determined when this task is started.
 
-## Blockers
+## Follow-up
 
-- IPT-012: Application-version upgrade and backup restoration verification pending.
+- IPT-012: Verify application-version upgrade and backup restoration at the next upstream release.
 
 ## Tracking
 
 - Mark complete only after the stated acceptance criterion is met; add commit SHA or concise verification result. Review each installer change against existing Core/addon mechanisms; remove unnecessary deviations.
-- Update blockers in place. Next task = finalize IPT-012 and IPT-014 before RC1 release.
-- Integrate completed increments into main; remove merged feature branches. No RC1 tag until IPT-015.
+- Next task: publish RC1 tag.
+- Integrate completed increments into main; remove merged feature branches.
