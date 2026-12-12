@@ -120,6 +120,26 @@ The installer verifies that the mount is read-only and that the service user `im
 
 Use a dedicated SSH account with read access on the storage server. The mount uses `allow_other` so local users, including the Immich service, can access it.
 
+### SSHFS fails at boot but mounts manually
+
+On Debian 13 LXCs using `ifupdown2`, SSHFS can start before `networking.service` finishes even with `_netdev`. Check the boot order inside the LXC as root. Replace the default mount path below if needed.
+
+```bash
+path=/mnt/immich-library
+unit=$(systemd-escape --path --suffix=mount "$path")
+journalctl -b -o short-monotonic --no-pager -u networking.service -u "$unit"
+```
+
+If the mount starts too early, back up `/etc/fstab` and add `x-systemd.after=networking.service` immediately after `_netdev` in the options of each affected SSHFS entry. Keep the existing access mode and SSH options. This is a manual adjustment.
+
+Run `systemctl daemon-reload` and `findmnt --verify`. Check that `systemctl show "$unit" -p After` includes `networking.service`. After rebooting the LXC, rerun the block above and verify the mount and Immich access:
+
+```bash
+findmnt -M "$path" -t fuse.sshfs && runuser -u immich -- ls -A "$path" >/dev/null
+```
+
+This orders the mount after local network initialization. It does not guarantee that the remote SSH server is reachable.
+
 ## Patches
 
 The [Immich installer](../../ct/immich.sh) and [installation script](../../install/immich-install.sh) follow the upstream Community Scripts release selection. The fork does not maintain a separate Immich source repository or a modified Community Scripts core.
