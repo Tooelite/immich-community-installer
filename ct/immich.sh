@@ -125,11 +125,11 @@ immich_sshfs_exec() {
 
 immich_sshfs_mount() {
   local key="/root/.ssh/id_ed25519_immich" mountpoint="$SSHFS_MOUNT"
-  local remote="$SSHFS_USER@$SSHFS_HOST" entry existing active src type opts
-  entry="$remote:$SSHFS_PATH $mountpoint fuse.sshfs ro,_netdev,nofail,allow_other,IdentityFile=$key,IdentitiesOnly=yes,BatchMode=yes,StrictHostKeyChecking=yes,ConnectTimeout=10 0 0"
-  # Refuse conflicts rather than replacing existing mounts or fstab entries.
+  local remote="$SSHFS_USER@$SSHFS_HOST" entry legacy existing active src type opts
+  entry="$remote:$SSHFS_PATH $mountpoint fuse.sshfs ro,_netdev,x-systemd.after=networking.service,allow_other,IdentityFile=$key,IdentitiesOnly=yes,BatchMode=yes,StrictHostKeyChecking=yes,ConnectTimeout=10 0 0"
+  legacy="${entry/,_netdev,x-systemd.after=networking.service,/,_netdev,nofail,}"
   existing="$(immich_sshfs_exec awk -v target="$mountpoint" '$1 !~ /^#/ && $2 == target {print $1, $2, $3, $4, $5, $6}' /etc/fstab)" || return 1
-  if [[ -n "$existing" && "$existing" != "$entry" ]]; then
+  if [[ -n "$existing" && "$existing" != "$entry" && "$existing" != "$legacy" ]]; then
     msg_error "Conflicting or duplicate fstab entry for $mountpoint; no changes made"
     return 1
   fi
@@ -148,9 +148,19 @@ immich_sshfs_mount() {
     immich_sshfs_exec install -d -m 755 "$mountpoint" || return 1
   fi
 
-  if [[ -z "$existing" ]]; then
-    # Use a unique backup and append only after the backup succeeds.
-    immich_sshfs_exec bash -c 'backup="$(mktemp /etc/fstab.immich.XXXXXX)" && cp -p /etc/fstab "$backup" && printf "\n%s\n" "$1" >>/etc/fstab' -- "$entry" || return 1
+  if [[ "$existing" != "$entry" ]]; then
+    # Only migrate the previous installer options for this exact source and target.
+    immich_sshfs_exec bash -ec '
+      backup=$(mktemp /etc/fstab.immich.XXXXXX)
+      cp -p /etc/fstab "$backup"
+      if [[ -z "$2" ]]; then
+        printf "\n%s\n" "$1" >>/etc/fstab
+      else
+        line=$(awk -v target="$3" "\$1 !~ /^#/ && \$2 == target {print NR}" /etc/fstab)
+        [[ "$line" =~ ^[0-9]+$ ]]
+        sed -i "${line}s/,nofail,/,x-systemd.after=networking.service,/" /etc/fstab
+      fi
+    ' -- "$entry" "$existing" "$mountpoint" || return 1
     immich_sshfs_exec systemctl daemon-reload || return 1
   fi
   if [[ -z "$active" ]]; then
