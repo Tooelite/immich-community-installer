@@ -35,6 +35,23 @@ header_info "$APP"
 variables
 color
 catch_errors
+
+# Refresh the installed updater before any application-update decision.
+# On a host, or without this application's installation, leave it untouched.
+case "$(detect_lxc_platform)" in
+  container | incus-container)
+    if ! command -v pveversion >/dev/null 2>&1 && [[ -d "/opt/$APP" ]] &&
+       { ! grep -Fxq "export SCRIPT_SLUG=\"$APP\"" /usr/bin/update 2>/dev/null ||
+         ! grep -Fxq "export UPDATE_SCRIPT_NAME=\"$APP\"" /usr/bin/update 2>/dev/null ||
+         ! grep -Fxq "export COMMUNITY_SCRIPTS_URL=\"${COMMUNITY_SCRIPTS_URL%/}\"" /usr/bin/update 2>/dev/null ||
+         ! grep -Fxq "export COMMUNITY_SCRIPTS_CORE_URL=\"$COMMUNITY_SCRIPTS_CORE_URL\"" /usr/bin/update 2>/dev/null ||
+         ! grep -Fq '${COMMUNITY_SCRIPTS_CORE_URL}/misc/update.sh' /usr/bin/update 2>/dev/null; }; then
+      write_update_entrypoint "$APP" "$APP" "$COMMUNITY_SCRIPTS_URL" || exit 1
+      msg_ok "Refreshed pinned update entrypoint"
+    fi
+    ;;
+esac
+
 msg_warn "$(_cs_scripts_ref_line)"
 # Compare the fork with its parent before running the native installer or updater.
 immich_check_fork() {
@@ -61,12 +78,6 @@ function update_script() {
   if [[ ! -d /opt/immich-tools ]]; then
     msg_error "No ${APP} Installation Found!"
     exit 1
-  fi
-
-  # Refresh the generated entrypoint when the scripts origin or approved Core pin changes.
-  if ! grep -Fxq "export COMMUNITY_SCRIPTS_URL=\"$COMMUNITY_SCRIPTS_URL\"" /usr/bin/update ||
-     ! grep -Fxq "export COMMUNITY_SCRIPTS_CORE_URL=\"$COMMUNITY_SCRIPTS_CORE_URL\"" /usr/bin/update; then
-    write_update_entrypoint immich-tools immich-tools "$COMMUNITY_SCRIPTS_URL" || exit 1
   fi
 
   if check_for_gh_release "immich-tools" "immich-power-tools/immich-power-tools"; then

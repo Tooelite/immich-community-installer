@@ -71,6 +71,8 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/Tooelite/immich-lxc-inst
 cat /usr/bin/update
 ```
 
+The CT script refreshes the installed updater before the application-update decision. Cancelling the update or having no new application release does not prevent this refresh; existing fork, release and Community advisory checks remain in effect.
+
 The resulting `COMMUNITY_SCRIPTS_CORE_URL` should be `https://raw.githubusercontent.com/community-scripts/core/12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854` and `COMMUNITY_SCRIPTS_URL` should point to this fork.
 
 Installation and updates check whether the installer fork is behind Community Scripts. If it is behind or the check fails, continuing requires explicit confirmation. The installer does not synchronize the fork.
