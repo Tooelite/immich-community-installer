@@ -49,6 +49,7 @@ immich_check_fork() {
     ! behind="$(jq -er '.behind_by | select(type == "number" and . >= 0 and . == floor)' <<<"$comparison" 2>/dev/null)"; then
     msg_warn "Could not check the installer fork against upstream"
   elif ((behind == 0)); then
+    msg_ok "Installer fork is not behind community-scripts/ProxmoxVE"
     return 0
   else
     msg_warn "Installer fork is $behind commit(s) behind community-scripts/ProxmoxVE"

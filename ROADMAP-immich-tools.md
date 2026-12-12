@@ -8,6 +8,7 @@
 - Application baseline: Immich Power Tools v0.26.0; verify target Immich compatibility.
 - New paths: `ct/immich-tools.sh`, `install/immich-tools-install.sh`.
 - Existing Immich application build and patches remain unchanged.
+- Periodic maintenance and distinct application release policies are defined in [AGENTS.md](AGENTS.md).
 - No new CI, test framework or application fork; reuse existing Core/addon mechanisms. Add custom logic only for a demonstrated installer gap.
 
 ## M0 — Evidence
@@ -77,7 +78,7 @@
 
 - [ ] IPT-013 Verify installer and updater repository origin.
   - Requires: IPT-003.
-  - Done: Canonical installer and update URLs verified, both installers use the same deliberately maintained Core pin, and generated updaters retain/refresh it; no broken references.
+  - Done: Canonical installer and update URLs verified, both installers use the same deliberately maintained Core pin, generated updaters retain/refresh it, and both perform the fork freshness check before installation/update; no broken references.
   - Partial: Canonical Immich origin implemented in `48df7a1`; Immich Tools origin implemented in `1e83046`. Clean install log and user-provided Tools `/usr/bin/update` confirm the fork URL. Reviewed Core `misc/update.sh` (blob `2398726e7d476a737ec9ac233ef1464a1d1caf00`): script lookup and download both use the exported `COMMUNITY_SCRIPTS_URL`; the generated fallback uses the same URL. Shared Core and upstream application releases remain intentional dependencies. Existing Immich LXC updater and live update invocation still to verify.
 - [ ] IPT-014 Review RC1 installer diff and install command.
   - Requires: IPT-008, IPT-010, IPT-012, IPT-013, IPT-016, IPT-017.
@@ -96,7 +97,7 @@
 ## Blockers
 
 - IPT-012: Update/recovery testing outstanding; clean LXC installation, service restart, login and representative read/write operations passed.
-- IPT-013: Both CT scripts now pin Core `12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854` and refresh mismatched updater origins/pins via the existing Core generator. The pinned bootstrap, host-to-LXC Core URL propagation, and generator were reviewed in source. Live verification of the new pin and generated updaters in both LXCs is pending.
+- IPT-013: Both CT scripts now pin Core `12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854` and refresh mismatched updater origins/pins via the existing Core generator. The pinned bootstrap, host-to-LXC Core URL propagation, and generator were reviewed in source. The Immich fork-comparison guard is also used in Immich Tools; both warn and require confirmation when behind or the check fails. GitHub comparison returned a valid behind count during source review. Live verification of the new pin, fork guard and generated updaters in both LXCs is pending.
 
 ## Tracking
 

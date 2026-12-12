@@ -7,6 +7,10 @@ Native Proxmox VE installers based on [Community Scripts](https://github.com/com
 | Immich — asset protection and optional read-only SSHFS | [Immich](docs/immich/README.md) |
 | Immich Tools — standalone Immich Power Tools (in development) | [Immich Tools](docs/immich-tools/README.md) |
 
+## Maintenance
+
+[AGENTS.md](AGENTS.md) defines the periodic maintenance process for humans and agents, including separate update policies for the patched Immich Community LXC and the standalone Immich Tools native installer port.
+
 ## Community Scripts Core maintenance
 
 Both installers use the same fixed upstream [Core commit `12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854`](https://github.com/community-scripts/core/commit/12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854), including the generated updater's `misc/update.sh`. This is a precaution against unreviewed changes to the installer and update engine, not a separate Core fork. The installer scripts continue to come from this repository.

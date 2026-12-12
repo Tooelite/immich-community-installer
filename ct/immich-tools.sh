@@ -5,7 +5,14 @@
 # License: MIT | https://github.com/community-scripts/ProxmoxVE/raw/main/LICENSE
 # Source: https://github.com/immich-power-tools/immich-power-tools
 
-export COMMUNITY_SCRIPTS_URL="${COMMUNITY_SCRIPTS_URL:-https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main}"
+IMMICH_FORK="https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main"
+export COMMUNITY_SCRIPTS_URL="${COMMUNITY_SCRIPTS_URL:-$IMMICH_FORK}"
+# Keep explicit custom origins, but never let upstream main bypass this installer.
+case "${COMMUNITY_SCRIPTS_URL%/}" in
+  https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main)
+    COMMUNITY_SCRIPTS_URL="$IMMICH_FORK"
+    ;;
+esac
 # Pin the upstream Core (including misc/update.sh); advance only during manual maintenance.
 export COMMUNITY_SCRIPTS_CORE_URL="https://raw.githubusercontent.com/community-scripts/core/12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854"
 # Do not let an unversioned local Core checkout override the pin.
@@ -28,6 +35,23 @@ header_info "$APP"
 variables
 color
 catch_errors
+msg_warn "$(_cs_scripts_ref_line)"
+# Compare the fork with its parent before running the native installer or updater.
+immich_check_fork() {
+  local comparison behind
+  if ! comparison="$(_cs_curl_retry 'https://api.github.com/repos/community-scripts/ProxmoxVE/compare/main...Tooelite:main?per_page=1')" ||
+    ! behind="$(jq -er '.behind_by | select(type == "number" and . >= 0 and . == floor)' <<<"$comparison" 2>/dev/null)"; then
+    msg_warn "Could not check the installer fork against upstream"
+  elif ((behind == 0)); then
+    msg_ok "Installer fork is not behind community-scripts/ProxmoxVE"
+    return 0
+  else
+    msg_warn "Installer fork is $behind commit(s) behind community-scripts/ProxmoxVE"
+  fi
+  prompt_confirm "Continue with the current installer fork?" "n"
+}
+
+immich_check_fork || exit 1
 
 function update_script() {
   header_info
