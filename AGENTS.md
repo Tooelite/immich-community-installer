@@ -12,7 +12,7 @@ Applies to the two maintained installers in this fork. Read this file before cha
 
 ## Periodic maintenance — both installers
 
-Run this review periodically (a weekly review is a suggested starting cadence), and when relevant upstream releases or fixes appear. The schedule itself does not grant permission to deploy new Immich releases or modify live LXCs.
+Perform an individual, manual maintenance review approximately monthly to keep divergence manageable, and additionally when relevant upstream releases or fixes appear. A repository-wide commit gap alone does not establish that either installer is affected; inspect relevant changes individually before deciding what to adopt. Agents may assist with this review, but fully automated synchronization, scheduled automation and deployment are outside the current project scope. The cadence does not grant permission to deploy new Immich releases or modify live LXCs.
 
 1. Inspect fork `main`, compare against `community-scripts/ProxmoxVE/main` and review actual relevant path changes since the last reviewed baseline. Repository-wide ahead/behind counts are indicators, not proof that either maintained installer is stale. Review upstream release notes and actual code changes; do not merge unrelated changes merely to eliminate the count.
 2. Compare the pinned `community-scripts/core` commit against current upstream. Review bootstrap, host/LXC propagation, installer/update helpers, toolchain and provisioning changes. Deliberately select a new immutable commit only after compatibility review. Change the pin in both CT scripts and the root README together; verify both generated updaters keep or refresh the pin. Never replace it with a moving branch. Record reviewed commits and outstanding tests.
