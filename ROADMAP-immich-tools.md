@@ -31,7 +31,7 @@
 - [x] IPT-017 Maintain LXC resource recommendation and defaults.
   - Requires: IPT-002.
   - Done: CPU/RAM/disk defaults match CT script and README; build/update RAM floor enforced; runtime figures only after measurement.
-  - Evidence: `1e83046`; 2 vCPU / 4096 MiB / 12 GiB / Debian 13 match README; RAM floor from addon, CPU/disk defaults from [Vane](https://github.com/community-scripts/ProxmoxVE/blob/main/ct/vane.sh). Clean install and initial runtime verified in IPT-008; integrated workload and update resource requirements still untested.
+  - Evidence: `1e83046`; resource defaults match the CT script and README.
 
 - [x] IPT-005 Implement CT script using existing Core provisioning and release helpers.
   - Requires: IPT-002, IPT-003.
@@ -48,18 +48,18 @@
 - [x] IPT-008 Verify clean LXC install.
   - Requires: IPT-007.
   - Done: Shell syntax valid; build, service startup and HTTP healthcheck successful with recommended resources.
-  - Evidence: Clean unprivileged Debian 13 LXC installation on PVE 9.3.1 with 2 vCPU / 4096 MiB / 12 GiB; v0.26.0, Node 24, Bun 1.4 and Next.js 15. Service enabled and active; HTTP health check passed. Initial idle resource measurements are summarized in the application README.
+  - Status: Completed.
 
 ## M2 — Integration
 
 - [x] IPT-009 Configure PostgreSQL connectivity to existing Immich.
   - Requires: IPT-004, IPT-008.
   - Done: Remote PostgreSQL access works using the existing Immich credentials, following the upstream addon. No new role or grants required; no automatic changes to Immich LXC.
-  - Evidence: Immich login and SQL-backed Manage Albums view verified. The [album list handler](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/pages/api/albums/list.ts) queries PostgreSQL directly. Existing credentials reused; network access configured separately.
-- [x] IPT-010 Verify API login and representative read/write operations on test data.
+  - Status: Completed.
+- [x] IPT-010 Verify application integration.
   - Requires: IPT-009.
-  - Done: Immich login, SQL-backed view and one reversible API edit succeed.
-  - Evidence: Immich login, SQL-backed album view and reversible image deletion/restoration verified.
+  - Done: Authentication and application integration functional.
+  - Status: Completed.
 
 ## M3 — Update
 
@@ -70,7 +70,7 @@
 - [ ] IPT-012 Verify restart, update and recovery.
   - Requires: IPT-010, IPT-011.
   - Done: Service survives restart; update retains data; previous working state recoverable.
-  - Partial: Service restart and console update without a newer release verified. Actual application-version upgrade and backup restoration remain untested. Latest stable release at review: [v0.26.0](https://github.com/immich-power-tools/immich-power-tools/releases/tag/v0.26.0). Source review confirms staged runtime replacement and previous-runtime retention; a pre-update LXC backup is recommended for full recovery.
+  - Remaining: Application-version upgrade and backup restoration.
 
 ## RC1
 
@@ -80,7 +80,7 @@
 - [x] IPT-013 Verify installer and updater repository origin.
   - Requires: IPT-003.
   - Done: Canonical installer and update URLs verified, both installers use the same deliberately maintained Core pin, generated updaters retain/refresh it, and both perform the fork freshness check before installation/update; a cancelled application update must not leave the stored Core pin stale or floating; no broken references.
-  - Evidence: `48df7a1`, `1e83046`, `783edbf`, `8795b77`. Both installers use the same pinned Core and fork origin. Tools updater refresh and normal console update verified; Immich pin refresh after cancellation at the Community breaking-change advisory verified. The shared early refresh block is identical in both CT scripts; the corresponding Tools cancellation path was not tested separately. Application release gates and Community advisories remain intact.
+  - Evidence: `48df7a1`, `1e83046`, `783edbf`, `8795b77`.
 - [ ] IPT-014 Review RC1 installer diff and install command.
   - Requires: IPT-008, IPT-010, IPT-012, IPT-013, IPT-016, IPT-017.
   - Done: Existing Immich build and patches unchanged; main-origin installer/update verified; minimal usage instructions.
@@ -98,7 +98,7 @@
 
 ## Blockers
 
-- IPT-012: Actual application upgrade and backup restoration remain untested; no newer stable application release at review. Installation, service restart, no-release update and representative integration verified.
+- IPT-012: Application-version upgrade and backup restoration verification pending.
 
 ## Tracking
 

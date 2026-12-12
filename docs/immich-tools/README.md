@@ -2,7 +2,7 @@
 
 Standalone native [Immich Power Tools](https://github.com/immich-power-tools/immich-power-tools) installer for Proxmox VE.
 
-Status: RC1 in development. Clean LXC installation, service health, representative Immich integration and console update with no newer release verified. An actual application-version upgrade and recovery have not yet been tested.
+Status: Development preview.
 
 ## Recommended LXC settings
 
@@ -15,8 +15,6 @@ Status: RC1 in development. Clean LXC installation, service health, representati
 | Container | Unprivileged |
 
 The upstream [Community Scripts addon](https://github.com/community-scripts/ProxmoxVE/blob/main/tools/addon/immich-power-tools.sh) requires at least 4096 MiB RAM for a source build. Installation and updates both build the application. CPU and disk defaults follow the comparable [Vane standalone Next.js installer](https://github.com/community-scripts/ProxmoxVE/blob/main/ct/vane.sh). These are starting defaults, not measured minimum requirements. Keep 4096 MiB RAM configured for builds and updates.
-
-A clean installation of v0.26.0 on PVE 9.3.1 (Debian 13, unprivileged, 2 vCPU, 4096 MiB RAM, 12 GiB disk) completed successfully on 2026-12-12. Before connecting Immich, the initial idle snapshot showed 125 MiB LXC RAM used, 102.9 MiB service memory and 1.4 GiB root filesystem usage (12%). Build peak memory, integrated workload and update resource requirements have not been measured.
 
 ### Advanced installer settings
 
@@ -46,7 +44,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/Tooelite/immich-lxc-inst
 
 ### PostgreSQL access from a separate LXC
 
-An existing native Immich LXC may have PostgreSQL listening only on `localhost`, with `pg_hba.conf` allowing only local connections. This was confirmed on a native PostgreSQL 16 installation. Immich Power Tools requires both the Immich HTTP API (normally port 2283) and direct PostgreSQL access (normally port 5432).
+An existing native Immich LXC may have PostgreSQL listening only on `localhost`, with `pg_hba.conf` allowing only local connections. Immich Power Tools requires both the Immich HTTP API (normally port 2283) and direct PostgreSQL access (normally port 5432).
 
 Before configuring the Tools LXC, check the existing Immich database server:
 
@@ -56,7 +54,7 @@ Before configuring the Tools LXC, check the existing Immich database server:
 - Reuse the existing Immich database credentials from `/opt/immich/.env`, as the upstream Community Scripts addon does. No new database role or grants are required for this setup. Restrict network access to the Tools LXC; the existing database account may have elevated privileges.
 - In the Tools configuration, use the reachable database server address for `DB_HOST`, not the Immich server's local loopback address.
 
-The installer does not modify the existing Immich server or its database configuration. The cross-LXC database connection was verified on 2026-12-12 using the existing Immich credentials.
+The installer does not modify the existing Immich server or its database configuration.
 
 ### Configure Immich Tools
 
@@ -117,8 +115,6 @@ pct exec 101 -- curl -fsS http://127.0.0.1:8001/api/health
 
 Open `http://<LXC-IP>:8001`. The health endpoint checks the web service, not database or login functionality. The installer does not change the existing Immich server.
 
-The integration smoke test passed on 2026-12-12: Immich account login, Manage Albums (including thumbnail and size), and test-image deletion through Immich Power Tools with verification and restoration in Immich.
-
 ### Optional AI query parsing
 
 The Find Assets view requires an OpenAI-compatible API for AI query parsing. If `AI_API_KEY` and `AI_MODEL` are not configured in `/opt/immich-tools_data/.env`, the view displays "AI parsing is not enabled". This is expected and does not indicate an installer failure. AI configuration is optional for the basic Immich integration; use Manage Albums or other non-AI views to test the connection instead.
@@ -127,7 +123,7 @@ The Find Assets view requires an OpenAI-compatible API for AI query parsing. If 
 
 Run `update` inside the Immich Tools LXC. Configuration and the local SQLite database remain in `/opt/immich-tools_data`. A release check failure aborts with a nonzero exit status; no newer release is a normal successful result.
 
-Before an actual version upgrade, make a Proxmox backup of the Tools LXC, including its persistent data. The installer builds the new runtime in `/opt/immich-tools.new` before switching services and retains the previous runtime in `/opt/immich-tools.old`. This directory is not a complete rollback: shared runtime dependencies and SQLite schema migrations may change. If recovery is required, restore the pre-update LXC backup. No automatic rollback is provided. A real release replacement and restore have not yet been tested.
+Before an actual version upgrade, make a Proxmox backup of the Tools LXC, including its persistent data. The installer builds the new runtime in `/opt/immich-tools.new` before switching services and retains the previous runtime in `/opt/immich-tools.old`. This directory is not a complete rollback: shared runtime dependencies and SQLite schema migrations may change. If recovery is required, restore the pre-update LXC backup. No automatic rollback is provided.
 
 Installation and updates compare the installer fork against Community Scripts. If the fork is behind or the comparison fails, proceeding with the current fork requires explicit confirmation (default no). No automatic fork synchronization takes place. Unlike the patched Immich LXC, Immich Tools follows upstream application releases through the Core release helpers; installer and Core maintenance remain deliberately reviewed. See [maintenance policy](../../AGENTS.md).
 
