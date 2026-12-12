@@ -78,7 +78,7 @@
 - [ ] IPT-013 Verify installer and updater repository origin.
   - Requires: IPT-003.
   - Done: Canonical installer and update URLs verified; no broken references.
-  - Partial: Canonical Immich origin implemented in `48df7a1`; Immich Tools origin implemented in `1e83046`; clean install log confirms fork origin; generated updater still needs live verification.
+  - Partial: Canonical Immich origin implemented in `48df7a1`; Immich Tools origin implemented in `1e83046`. Clean install log and user-provided Tools `/usr/bin/update` confirm the fork URL. Reviewed Core `misc/update.sh` (blob `2398726e7d476a737ec9ac233ef1464a1d1caf00`): script lookup and download both use the exported `COMMUNITY_SCRIPTS_URL`; the generated fallback uses the same URL. Shared Core and upstream application releases remain intentional dependencies. Existing Immich LXC updater and live update invocation still to verify.
 - [ ] IPT-014 Review RC1 installer diff and install command.
   - Requires: IPT-008, IPT-010, IPT-012, IPT-013, IPT-016, IPT-017.
   - Done: Existing Immich build and patches unchanged; main-origin installer/update verified; minimal usage instructions.
@@ -96,7 +96,7 @@
 ## Blockers
 
 - IPT-012: Update/recovery testing outstanding; clean LXC installation, service restart, login and representative read/write operations passed.
-- IPT-013: Live LXC updater and canonical raw URL reachability not yet verified.
+- IPT-013: Tools updater origin and Core helper source verified; existing Immich LXC updater and live update invocation pending.
 
 ## Tracking
 
