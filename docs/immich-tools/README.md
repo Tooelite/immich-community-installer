@@ -44,6 +44,22 @@ Run on the Proxmox VE host:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main/ct/immich-tools.sh)"
 ```
 
+### PostgreSQL access from a separate LXC
+
+An existing native Immich LXC may have PostgreSQL listening only on `localhost`, with `pg_hba.conf` allowing only local connections. This was confirmed on a native PostgreSQL 16 installation. Immich Power Tools requires both the Immich HTTP API (normally port 2283) and direct PostgreSQL access (normally port 5432).
+
+Before configuring the Tools LXC, check the existing Immich database server:
+
+- Inspect the active configuration with `SHOW listen_addresses;`, `SHOW port;`, `SHOW config_file;` and `SHOW hba_file;` in PostgreSQL.
+- If the listener is local-only, retain localhost and add the Immich LXC's LAN address to `listen_addresses`. A listener change requires a PostgreSQL restart, which temporarily interrupts Immich's database connections.
+- Add a narrowly scoped `pg_hba.conf` entry for the Tools LXC's source IP (/32 for IPv4), the Immich database and the selected database role, using SCRAM-SHA-256 where supported. Reload PostgreSQL after HBA changes. Allow the corresponding connection through any active firewall.
+- Prefer a dedicated database login with the required read permissions rather than sharing a privileged Immich database account. Verify permissions and schema compatibility against the target installation.
+- In the Tools configuration, use the reachable database server address for `DB_HOST`, not the Immich server's local loopback address.
+
+The installer does not modify the existing Immich server or its database configuration. The cross-LXC database connection and required grants are still being validated for RC1.
+
+### Configure Immich Tools
+
 Inside the new LXC, edit `/opt/immich-tools_data/.env` and set:
 
 - `IMMICH_URL`: reachable Immich server URL, e.g. `http://192.168.1.10:2283`.
