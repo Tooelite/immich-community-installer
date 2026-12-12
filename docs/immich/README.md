@@ -62,26 +62,6 @@ cat "$(command -v update)"
 
 The script URL should point to `https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main`.
 
-### Migrate an existing updater after the repository rename
-
-Run as root inside the Immich LXC, while no update is running:
-
-```bash
-(
-  set -e
-  old='https://raw.githubusercontent.com/Tooelite/immich-community-installer/main'
-  new='https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main'
-  grep -Fq "$old" /usr/bin/update || { echo "Legacy URL not found; inspect /usr/bin/update."; exit 1; }
-  curl -fsSL "$new/ct/immich.sh" >/dev/null
-  cp -a /usr/bin/update "/root/update-before-rename-$(date +%Y%m%d-%H%M%S).bak"
-  sed -i "s|https://raw\\.githubusercontent\\.com/Tooelite/immich-community-installer/main|$new|g" /usr/bin/update
-  bash -n /usr/bin/update
-  grep -F "$new" /usr/bin/update
-)
-```
-
-This changes only the local updater URL; it does not run an update or restart Immich.
-
 Installation and updates check whether the installer fork is behind Community Scripts. If it is behind or the check fails, continuing requires explicit confirmation. The installer does not synchronize the fork.
 
 For unprivileged Immich LXC installations, nesting must be enabled for Redis user namespacing. If the selected settings disable nesting, the installer asks to enable it or aborts before container creation.
