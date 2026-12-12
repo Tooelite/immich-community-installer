@@ -2,12 +2,12 @@
 
 ## Scope
 
-- Repository: Tooelite/immich-lxc-installers (rename pending).
+- Repository: Tooelite/immich-lxc-installers.
 - Branch: `feature/immich-tools-lxc`.
 - Independent unprivileged LXC; no Docker; upstream Community Scripts Core.
 - Application baseline: Immich Power Tools v0.26.0; verify target Immich compatibility.
 - New paths: `ct/immich-tools.sh`, `install/immich-tools-install.sh`.
-- Existing Immich installer, patches and update paths remain unchanged in this feature.
+- Existing Immich installer, patches and update paths remain unchanged in this feature; README split only.
 - No new CI, test framework or application fork.
 
 ## M0 — Evidence
@@ -21,6 +21,7 @@
 - [ ] IPT-004 Audit PostgreSQL access and application authentication.
   - Requires: IPT-001, IPT-002.
   - Done: Required SQL operations, minimum grants, auth mode and compatibility constraints identified from source.
+  - Partial: [PG pool](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/config/db.ts) supports DATABASE_URL or DB_*; [auth](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/handlers/serverUtils/user.utils.ts) checks SELECT 1 and uses Immich API session or global key; [SQLite](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/db/index.ts) stores local app data/migrations. Search found local SQLite writes; complete PG call-site audit pending.
 
 ## M1 — Native installer
 
@@ -57,21 +58,25 @@
 
 ## RC1
 
+- [x] IPT-016 Separate application READMEs and root installer index.
+  - Evidence: `72213c4`, `2fa627c`, `d96ca5c`, `6deb6b5`. Existing Immich documentation moved; upstream linked.
+
 - [ ] IPT-013 Verify repository origin and rename compatibility.
   - Requires: IPT-003.
   - Done: New repository name established; existing Immich install/update URLs checked; no broken references. Any Immich migration handled separately.
+  - Partial: Rename confirmed (repository ID 1492272513 unchanged); raw URL and installed updater checks pending.
 - [ ] IPT-014 Review feature diff and install command.
-  - Requires: IPT-008, IPT-010, IPT-012, IPT-013.
-  - Done: Only Immich Tools files changed; main-origin installer/update verified; minimal usage instructions.
+  - Requires: IPT-008, IPT-010, IPT-012, IPT-013, IPT-016.
+  - Done: Only Immich Tools files and README split changed; existing Immich scripts/patches unchanged; main-origin installer/update verified; minimal usage instructions.
 - [ ] IPT-015 Merge RC1 into main after approval.
   - Requires: IPT-014.
   - Done: RC1 merged; application-specific release tag `immich-tools-v0.1.0-rc1`.
 
 ## Blockers
 
-- IPT-004 / IPT-009: SQL grants, target Immich version and database topology unverified.
+- IPT-009: SQL grants, target Immich version and database topology unverified.
 - IPT-008 / IPT-010 / IPT-012: Proxmox test LXC and Immich test instance required.
-- IPT-013: Repository rename and legacy raw URL compatibility pending.
+- IPT-013: Legacy raw URL and installed updater compatibility unverified; repository rename complete.
 
 ## Tracking
 
