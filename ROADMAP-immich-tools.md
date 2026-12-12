@@ -84,7 +84,7 @@
 - [ ] IPT-014 Review RC1 installer diff and install command.
   - Requires: IPT-008, IPT-010, IPT-012, IPT-013, IPT-016, IPT-017.
   - Done: Existing Immich build and patches unchanged; main-origin installer/update verified; minimal usage instructions.
-  - Review: compared `933f4d9` to `e46cd6c`; existing Immich install script and patch files unchanged. Tools release-check error propagation corrected in `b14d6e4` using the existing Core return-code contract (1 = no update, other nonzero = error). Static source review completed. Full current-script syntax and release-check failure-path tests require verifiable test evidence; live version replacement and recovery remain IPT-012.
+  - Review: Installer diff, both Tools scripts' Bash syntax and release-check return codes verified. Existing Immich install script and patches unchanged. IPT-012 remains open.
 - [ ] IPT-015 Release RC1 after approval.
   - Requires: IPT-014.
   - Done: All RC1 changes integrated into main; application-specific release tag `immich-tools-v0.1.0-rc1`.
