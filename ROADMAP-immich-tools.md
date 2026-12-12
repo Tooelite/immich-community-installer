@@ -8,7 +8,7 @@
 - Application baseline: Immich Power Tools v0.26.0; verify target Immich compatibility.
 - New paths: `ct/immich-tools.sh`, `install/immich-tools-install.sh`.
 - Existing Immich application build and patches remain unchanged.
-- No new CI, test framework or application fork.
+- No new CI, test framework or application fork; reuse existing Core/addon mechanisms. Add custom logic only for a demonstrated installer gap.
 
 ## M0 — Evidence
 
@@ -22,7 +22,7 @@
   - Requires: IPT-001, IPT-002.
   - Done: Required SQL operations, minimum grants, auth mode and compatibility constraints identified from source.
   - Evidence: v0.26.0 (`718bdef`): reviewed indexed PostgreSQL import/call sites, API routes, workflow/import code and schema definitions. [PG pool](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/config/db.ts) uses DATABASE_URL or DB_*; observed PG operations are SELECT/SELECT DISTINCT/raw SELECT. [Album merge](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/pages/api/albums/merge.ts) and [workflow actions](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/lib/workflow/actionExecutor.ts) mutate Immich via API; local writes/migrations use SQLite.
-  - Candidate table-level grants: CONNECT on Immich DB, USAGE on public, SELECT on asset, asset_exif, album, album_asset, album_user, person, asset_face, face_search, tag, "user"; no PG DML/DDL grants. Similar-face search requires existing vector support. Scheduler/webhook select full user rows; dedicated credentials are sensitive. Validate actual permissions/schema against target Immich in IPT-009.
+  - Candidate table-level grants: CONNECT on Immich DB, USAGE on public, SELECT on asset, asset_exif, album, album_asset, album_user, person, asset_face, face_search, tag, "user"; no PG DML/DDL grants. Similar-face search requires existing vector support. Validate actual permissions/schema against target Immich in IPT-009.
   - [Auth](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/handlers/serverUtils/user.utils.ts): Immich session by default, global API key optional and shared identity; SELECT 1 is checked before authenticated access. Static analysis only; runtime compatibility not proven.
 
 ## M1 — Native installer
@@ -30,7 +30,7 @@
 - [ ] IPT-017 Maintain LXC resource recommendation and defaults.
   - Requires: IPT-002.
   - Done: CPU/RAM/disk defaults match CT script and README; build/update RAM floor enforced; runtime figures only after measurement.
-  - Partial: 4 vCPU / 6144 MiB / 16 GiB / Debian 13 documented; addon requires >=4096 MiB RAM. CT implementation pending.
+  - Partial: 2 vCPU / 4096 MiB / 12 GiB / Debian 13 documented; RAM floor from native addon, CPU/disk defaults from [Vane](https://github.com/community-scripts/ProxmoxVE/blob/main/ct/vane.sh). CT implementation pending.
 
 - [ ] IPT-005 Implement CT script using existing Core provisioning and release helpers.
   - Requires: IPT-002, IPT-003.
@@ -43,13 +43,13 @@
   - Done: No local Immich/DB prerequisite; secrets protected; network configuration explicit.
 - [ ] IPT-008 Verify clean LXC install.
   - Requires: IPT-007.
-  - Done: Shell syntax valid; build, service startup and HTTP healthcheck successful; record build peak RAM/disk and idle runtime RAM.
+  - Done: Shell syntax valid; build, service startup and HTTP healthcheck successful; confirm recommended resources suffice.
 
 ## M2 — Integration
 
-- [ ] IPT-009 Configure restricted PostgreSQL connectivity and dedicated role.
+- [ ] IPT-009 Configure PostgreSQL connectivity to existing Immich.
   - Requires: IPT-004, IPT-008.
-  - Done: Required SQL access works without unnecessary grants; no automatic changes to Immich LXC.
+  - Done: Required SQL access works; no automatic changes to Immich LXC.
 - [ ] IPT-010 Verify API login and representative read/write operations on test data.
   - Requires: IPT-009.
   - Done: Immich login, SQL-backed view and one reversible API edit succeed.
@@ -87,6 +87,6 @@
 
 ## Tracking
 
-- Mark complete only after the stated acceptance criterion is met; add commit SHA or concise verification result.
+- Mark complete only after the stated acceptance criterion is met; add commit SHA or concise verification result. Review each installer change against existing Core/addon mechanisms; remove unnecessary deviations.
 - Update blockers in place. Next task = first open task with completed prerequisites and no active blocker.
 - Integrate completed increments into main; remove merged feature branches. No RC1 tag until IPT-015.
