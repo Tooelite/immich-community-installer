@@ -48,7 +48,7 @@
 - [x] IPT-008 Verify clean LXC install.
   - Requires: IPT-007.
   - Done: Shell syntax valid; build, service startup and HTTP healthcheck successful with recommended resources.
-  - Evidence: 2026-12-12 user-run clean unprivileged Debian 13 LXC on PVE 9.3.1, 2 vCPU / 4096 MiB / 12 GiB; v0.26.0, Node 24.24.0, Bun 1.4.5, Next.js 15.5.28. Installer completed; systemd enabled and active, ready in 326 ms, `/api/health` returned healthy, no errors in initial service journal. Idle snapshot: 125 MiB LXC RAM used, service 102.9 MiB (411.9 MiB service peak), zero swap used; root filesystem 1.4 GiB used (12%). Build peak not measured. Immich integration and update/restart not yet tested. Verbose output sometimes joins status text and command output, also in Core; non-blocking upstream build/OS notices.
+  - Evidence: 2026-12-12 user-run clean unprivileged Debian 13 LXC on PVE 9.3.1, 2 vCPU / 4096 MiB / 12 GiB; v0.26.0, Node 24.24.0, Bun 1.4.5, Next.js 15.5.28. Installer completed; systemd enabled and active, ready in 326 ms, `/api/health` returned healthy, no errors in initial service journal. Idle snapshot: 125 MiB LXC RAM used, service 102.9 MiB (411.9 MiB service peak), zero swap used; root filesystem 1.4 GiB used (12%). Build peak not measured. Subsequent Immich integration and update/restart evidence is tracked in IPT-009, IPT-010 and IPT-012. Verbose output sometimes joins status text and command output, also in Core; non-blocking upstream build/OS notices.
 
 ## M2 — Integration
 
@@ -70,7 +70,7 @@
 - [ ] IPT-012 Verify restart, update and recovery.
   - Requires: IPT-010, IPT-011.
   - Done: Service survives restart; update retains data; previous working state recoverable.
-  - Partial: 2026-12-12 user-run direct fork CT update invocation completed with `No update available: immich-tools (0.26.0)` and `Cleaned`. No-release update path passed; subsequent normal console `update` also succeeded according to user confirmation. Actual release replacement and recovery remain untested.
+  - Partial: 2026-12-12 user-run direct fork CT update invocation completed with `No update available: immich-tools (0.26.0)` and `Cleaned`. No-release update path passed; subsequent normal console `update` also succeeded according to user confirmation. Actual release replacement and recovery remain untested. The designated latest stable release was still v0.26.0 on 2026-12-12 ([upstream release](https://github.com/immich-power-tools/immich-power-tools/releases/tag/v0.26.0)); no artificial release or forced reinstall is required to exercise the already verified no-release path. Source review confirms staging, Core pending marker, and retained previous runtime, but not a full rollback after SQLite or shared runtime changes. The README requires a pre-update Proxmox backup. Completion requires actual upgrade/recovery evidence or explicit maintainer approval to defer those tests beyond RC1.
 
 ## RC1
 
@@ -84,6 +84,7 @@
 - [ ] IPT-014 Review RC1 installer diff and install command.
   - Requires: IPT-008, IPT-010, IPT-012, IPT-013, IPT-016, IPT-017.
   - Done: Existing Immich build and patches unchanged; main-origin installer/update verified; minimal usage instructions.
+  - Review (2026-12-12): compared `933f4d9` to `e46cd6c`; only the two maintained CT scripts, the new Tools install script, and documentation changed. Existing Immich install script and patch files are unchanged. Identified and corrected a Tools release-check error path that previously exited successfully on a technical error; use the existing Core return-code contract (1 = no update, other nonzero = error). Both full Tools scripts passed local `bash -n` with Git blob hashes matching the reviewed candidate (`eb741168876448f453d45d9380aaaa20d68e5c19` and `8b56f25a7253deb3266987e19ae9fc8740d6a195`). Isolated tests of the changed update function with stubbed release check returned 0 for Core rc=1 and preserved rc=6,22,250 for errors. These were not live release/build tests. Static review complete; closure awaits IPT-012 or explicit approval of the remaining test limitation.
 - [ ] IPT-015 Release RC1 after approval.
   - Requires: IPT-014.
   - Done: All RC1 changes integrated into main; application-specific release tag `immich-tools-v0.1.0-rc1`.
@@ -97,10 +98,10 @@
 
 ## Blockers
 
-- IPT-012: Update/recovery testing outstanding; clean LXC installation, service restart, login and representative read/write operations passed.
+- IPT-012: Actual application upgrade/recovery untested because no newer stable release is available. Service restart, normal no-release update, installation and representative integration passed. Maintainer approval is needed to defer the remaining upgrade/recovery test beyond RC1.
 
 ## Tracking
 
 - Mark complete only after the stated acceptance criterion is met; add commit SHA or concise verification result. Review each installer change against existing Core/addon mechanisms; remove unnecessary deviations.
-- Update blockers in place. Next task = IPT-012: restart, update and recovery validation.
+- Update blockers in place. Next task = maintainer decision on the IPT-012 test limitation; then close the final review and consider RC1 release approval.
 - Integrate completed increments into main; remove merged feature branches. No RC1 tag until IPT-015.

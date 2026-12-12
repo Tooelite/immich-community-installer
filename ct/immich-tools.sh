@@ -113,8 +113,14 @@ function update_script() {
     mv /opt/immich-tools.new /opt/immich-tools
     systemctl start immich-tools
     msg_ok "Updated Immich Power Tools"
+  else
+    local check_rc=$?
+    if ((check_rc != 1)); then
+      msg_error "Immich Tools release check failed; update aborted"
+      exit "$check_rc"
+    fi
   fi
-  exit
+  exit 0
 }
 
 start

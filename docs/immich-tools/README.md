@@ -2,7 +2,7 @@
 
 Standalone native [Immich Power Tools](https://github.com/immich-power-tools/immich-power-tools) installer for Proxmox VE.
 
-Status: RC1 in development. Clean LXC installation, service health and representative Immich integration verified; update testing pending.
+Status: RC1 in development. Clean LXC installation, service health, representative Immich integration and console update with no newer release verified. An actual application-version upgrade and recovery have not yet been tested.
 
 ## Recommended LXC settings
 
@@ -125,7 +125,9 @@ The Find Assets view requires an OpenAI-compatible API for AI query parsing. If 
 
 ## Updates
 
-Run `update` inside the Immich Tools LXC. Configuration and the local SQLite database remain in `/opt/immich-tools_data`.
+Run `update` inside the Immich Tools LXC. Configuration and the local SQLite database remain in `/opt/immich-tools_data`. A release check failure aborts with a nonzero exit status; no newer release is a normal successful result.
+
+Before an actual version upgrade, make a Proxmox backup of the Tools LXC, including its persistent data. The installer builds the new runtime in `/opt/immich-tools.new` before switching services and retains the previous runtime in `/opt/immich-tools.old`. This directory is not a complete rollback: shared runtime dependencies and SQLite schema migrations may change. If recovery is required, restore the pre-update LXC backup. No automatic rollback is provided. A real release replacement and restore have not yet been tested.
 
 Installation and updates compare the installer fork against Community Scripts. If the fork is behind or the comparison fails, proceeding with the current fork requires explicit confirmation (default no). No automatic fork synchronization takes place. Unlike the patched Immich LXC, Immich Tools follows upstream application releases through the Core release helpers; installer and Core maintenance remain deliberately reviewed. See [maintenance policy](../../AGENTS.md).
 
@@ -140,6 +142,6 @@ cat /usr/bin/update
 
 The CT script refreshes the installed updater before the application-update decision. Cancelling the update or having no new application release does not prevent this refresh; existing fork, release and Community advisory checks remain in effect.
 
-The resulting `COMMUNITY_SCRIPTS_CORE_URL` should be `https://raw.githubusercontent.com/community-scripts/core/12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854` and `COMMUNITY_SCRIPTS_URL` should point to this fork.
+The resulting `COMMUNITY_SCRIPTS_CORE_URL` should point to the [currently pinned Core commit](../../README.md#community-scripts-core-maintenance) and `COMMUNITY_SCRIPTS_URL` should point to this fork.
 
 [Technical roadmap](../../ROADMAP-immich-tools.md)
