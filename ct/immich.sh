@@ -4,7 +4,11 @@ RELEASE="v3.4.2"
 readonly RELEASE
 # bash -c has no checkout path for the core to infer its origin from.
 # Set the scripts origin before bootstrap; keep the upstream core unchanged.
-export COMMUNITY_SCRIPTS_URL="${COMMUNITY_SCRIPTS_URL:-https://raw.githubusercontent.com/Tooelite/immich-community-installer/main}"
+export COMMUNITY_SCRIPTS_URL="${COMMUNITY_SCRIPTS_URL:-https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main}"
+# Preserve custom origins, but migrate the renamed repository’s legacy main URL.
+if [[ "${COMMUNITY_SCRIPTS_URL%/}" == "https://raw.githubusercontent.com/Tooelite/immich-community-installer/main" ]]; then
+  export COMMUNITY_SCRIPTS_URL="https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main"
+fi
 
 _cs_boot="${COMMUNITY_SCRIPTS_CORE_DIR:-$(dirname "${BASH_SOURCE[0]}")/../../core}/core/build.func"
 source "$_cs_boot" 2>/dev/null || source <(curl -fsSL "${COMMUNITY_SCRIPTS_CORE_URL:-https://raw.githubusercontent.com/community-scripts/core/main}/core/build.func")
