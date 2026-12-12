@@ -8,7 +8,7 @@ Applies to the two maintained installers in this fork. Read this file before cha
 - Native, independent Proxmox LXCs; no Docker, new application fork, new test framework or unnecessary helper layer. Inspect the actual upstream and fork code before proposing changes. Reuse Community Scripts mechanisms.
 - Keep the installer and updater pointed at this fork. Preserve explicit development overrides, but never substitute Community Scripts ProxmoxVE main for the production fork. Keep unrelated inherited scripts untouched.
 - The two CT scripts must use the same explicit immutable Community Scripts Core commit in `COMMUNITY_SCRIPTS_CORE_URL`, not `main`. The generated `/usr/bin/update` must use that pin for `misc/update.sh`. A changed pin is an intentional maintenance decision, never an automatic side effect of an update or upstream sync.
-- Do not expose real addresses, credentials or other private test-system data in commits or public documentation.
+- Do not publish private conversation content, quotations, participant references, internal collaboration details, raw private logs, real addresses, credentials or other private test-system data in commits, READMEs or roadmaps. Record only relevant anonymized technical facts, reproducible verification results and project decisions. Keep public documentation product-focused.
 
 ## Periodic maintenance — both installers
 
