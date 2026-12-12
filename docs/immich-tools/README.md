@@ -8,12 +8,12 @@ Status: RC1 in development; no verified installation command yet.
 
 | Resource | Recommended starting configuration |
 | --- | --- |
-| CPU | 4 vCPU |
-| RAM | 6144 MiB (6 GiB) |
-| Root disk | 16 GiB |
+| CPU | 2 vCPU |
+| RAM | 4096 MiB (4 GiB) |
+| Root disk | 12 GiB |
 | OS | Debian 13 |
 | Container | Unprivileged |
 
-The upstream [Community Scripts addon](https://github.com/community-scripts/ProxmoxVE/blob/main/tools/addon/immich-power-tools.sh) requires at least 4096 MiB RAM for a source build. Installation and updates both build the application. Keep at least that amount available for builds; the standalone LXC defaults above are provisional until measured on a clean installation. Runtime requirements depend on usage and have not yet been measured.
+The upstream [Community Scripts addon](https://github.com/community-scripts/ProxmoxVE/blob/main/tools/addon/immich-power-tools.sh) requires at least 4096 MiB RAM for a source build. Installation and updates both build the application. CPU and disk defaults follow the comparable [Vane standalone Next.js installer](https://github.com/community-scripts/ProxmoxVE/blob/main/ct/vane.sh). These are starting defaults, not measured minimum requirements. Keep 4096 MiB RAM configured for builds and updates.
 
 [Technical roadmap](../../ROADMAP-immich-tools.md)
