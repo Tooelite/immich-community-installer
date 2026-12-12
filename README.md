@@ -7,18 +7,10 @@ Native Proxmox VE installers based on [Community Scripts](https://github.com/com
 | Immich — asset protection and optional read-only SSHFS | [Immich](docs/immich/README.md) |
 | Immich Tools — standalone Immich Power Tools (in development) | [Immich Tools](docs/immich-tools/README.md) |
 
-## Maintenance
+## Community Scripts Core
 
-[AGENTS.md](AGENTS.md) defines the periodic maintenance process for humans and agents, including separate update policies for the patched Immich Community LXC and the standalone Immich Tools native installer port.
+Both installers and their updaters use the same pinned upstream [Core commit `12d3081e`](https://github.com/community-scripts/core/commit/12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854). The pin is updated only when relevant changes justify it. Community advisories remain active.
 
-## Community Scripts Core maintenance
-
-Both installers use the same fixed upstream [Core commit `12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854`](https://github.com/community-scripts/core/commit/12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854), including the generated updater's `misc/update.sh`. This is a precaution against unreviewed changes to the installer and update engine, not a separate Core fork. The installer scripts continue to come from this repository.
-
-**Manual maintenance:** review advancing the common Core pin during each monthly maintenance review and whenever relevant upstream changes are adopted. Assess the actual impact on each installer. Advance the pin only if relevant upstream changes or compatibility requirements justify it and the candidate commit is compatible with both installers. Update both CT scripts and this documentation together; otherwise retain the existing pin and record the review outcome. A newer commit alone is not a reason to advance. Validate installation and update behavior before considering the new pin tested. Do not automatically follow Core `main`.
-
-New installations record the pinned Core URL in `/usr/bin/update`. When invoked in an existing application LXC, the fork CT script checks and refreshes the generated entrypoint before the fork and application-update decisions, including the Community breaking-change advisory. It corrects a stale Core URL, script origin, application slug/name or missing helper reference even when no new application release is installed or the application update is cancelled. It does not change the updater on the Proxmox host. For existing containers whose entrypoint still loads Core `main`, run the fork's CT script directly once inside the appropriate LXC (see the application README); this avoids executing the old unpinned helper. Both CT scripts preserve the existing Community advisory and application release checks.
-
-Core pinning freezes the referenced Core code, not the Community website/catalog responses, operating-system packages, application releases or other external dependencies. Immich's existing release/patch gate and Immich Tools' upstream release policy are unchanged.
+Maintenance policy: [AGENTS.md](AGENTS.md).
 
 [Upstream documentation](https://github.com/community-scripts/ProxmoxVE#readme) · [Community Scripts Core](https://github.com/community-scripts/core) · [MIT License](LICENSE)
