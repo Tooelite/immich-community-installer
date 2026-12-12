@@ -1,6 +1,6 @@
 # Immich LXC Installers
 
-Native Proxmox VE installers based on [Community Scripts](https://github.com/community-scripts/ProxmoxVE). Each application runs in its own LXC without Docker.
+Native Proxmox VE installers based on [Community Scripts](https://github.com/community-scripts/ProxmoxVE).
 
 | Installer | Documentation |
 | --- | --- |
