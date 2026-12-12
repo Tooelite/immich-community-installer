@@ -93,7 +93,7 @@
 
 - [x] IPT-018 Document and verify an optional Caddy HTTPS reverse-proxy example for Immich and Immich Tools.
   - After: IPT-009 and IPT-010 (working direct connections).
-  - Verified: HTTPS endpoints and Tools integration. Confirmed `SECURE_COOKIE` handling in the [v0.26.0 cookie helper](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/lib/cookie.ts).
+  - Verified: HTTPS endpoints, Tools integration and login with `SECURE_COOKIE=true`. Confirmed `SECURE_COOKIE` handling in the [v0.26.0 cookie helper](https://github.com/immich-power-tools/immich-power-tools/blob/v0.26.0/src/lib/cookie.ts).
   - [Optional HTTPS with Caddy](docs/immich-tools/README.md#optional-https-with-caddy) covers DNS, CA trust, application URLs and browser session checks. Manual configuration only. No installer dependency.
 
 ## Follow-up
