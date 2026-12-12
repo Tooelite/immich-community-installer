@@ -2,7 +2,7 @@
 
 Standalone native [Immich Power Tools](https://github.com/immich-power-tools/immich-power-tools) installer for Proxmox VE.
 
-Status: RC1 in development; no verified installation command yet.
+Status: RC1 in development. Installer implemented; clean LXC installation and Immich integration not yet verified.
 
 ## LXC resources
 
@@ -15,5 +15,34 @@ Status: RC1 in development; no verified installation command yet.
 | Container | Unprivileged |
 
 The upstream [Community Scripts addon](https://github.com/community-scripts/ProxmoxVE/blob/main/tools/addon/immich-power-tools.sh) requires at least 4096 MiB RAM for a source build. Installation and updates both build the application. CPU and disk defaults follow the comparable [Vane standalone Next.js installer](https://github.com/community-scripts/ProxmoxVE/blob/main/ct/vane.sh). These are starting defaults, not measured minimum requirements. Keep 4096 MiB RAM configured for builds and updates.
+
+## Installation (development preview)
+
+Run on the Proxmox VE host:
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main/ct/immich-tools.sh)"
+```
+
+Inside the new LXC, edit `/opt/immich-tools_data/.env` and set:
+
+- `IMMICH_URL`: reachable Immich server URL, e.g. `http://192.168.1.10:2283`.
+- `EXTERNAL_IMMICH_URL`: browser-accessible Immich URL (optional if identical).
+- `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE_NAME`: existing Immich PostgreSQL connection. The database must accept connections from the new LXC.
+- Leave `IMMICH_API_KEY` empty to log in with your Immich account.
+
+Then run:
+
+```bash
+systemctl restart immich-tools
+systemctl is-active immich-tools
+curl -fsS http://127.0.0.1:8001/api/health
+```
+
+Open `http://<LXC-IP>:8001`. The health endpoint checks the web service, not database or login functionality. The installer does not change the existing Immich server.
+
+## Updates
+
+Run `update` inside the Immich Tools LXC. Configuration and the local SQLite database remain in `/opt/immich-tools_data`.
 
 [Technical roadmap](../../ROADMAP-immich-tools.md)
