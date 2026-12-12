@@ -166,7 +166,7 @@ NODE_USE_SYSTEM_CA=1
 SECURE_COOKIE=true
 ```
 
-Tools uses `IMMICH_URL` for API calls and `EXTERNAL_IMMICH_URL` for browser links. `POWER_TOOLS_ENDPOINT_URL` determines the base URL for share links and OAuth callbacks. If using OAuth, register `https://tools.example.test/api/auth/oauth/callback` with the provider. With secure cookies enabled, use HTTPS for browser sessions.
+Tools uses `IMMICH_URL` for API calls and `EXTERNAL_IMMICH_URL` for browser links. `POWER_TOOLS_ENDPOINT_URL` determines the base URL for share links and OAuth callbacks. If using OAuth, register `https://tools.example.test/api/auth/oauth/callback` with the provider. The installer defaults to `SECURE_COOKIE=false` to support initial access over HTTP. Enabling HTTPS in Caddy does not change this setting. Once the Tools HTTPS address works, replace the existing line with `SECURE_COOKIE=true` as shown above. Browsers will then send newly issued secure cookies only over HTTPS, even when Caddy forwards requests to Tools over HTTP.
 
 Restart only Immich Tools in its LXC. Once the service is ready, check both endpoints:
 
@@ -176,7 +176,14 @@ curl -fsS https://photos.example.test/api/server/ping
 curl -fsS https://tools.example.test/api/health
 ```
 
-Expect `pong` from Immich and `healthy` from Tools. Sign in at the Tools HTTPS address, reload the page and open Manage Albums. In browser developer tools, confirm the session cookie has the Secure flag. Keep certificate verification enabled throughout.
+Expect `pong` from Immich and `healthy` from Tools. The health check alone does not test login. To check the active setting as root in the Tools LXC without printing other environment variables, run:
+
+```bash
+pid=$(systemctl show immich-tools -p MainPID --value)
+tr "\\0" "\\n" < "/proc/$pid/environ" | grep -Fx 'SECURE_COOKIE=true'
+```
+
+Sign out and sign back in at the Tools HTTPS address to obtain a new session cookie. Reload the page and open Manage Albums. Confirm that the session persists and that the cookie has the Secure flag in browser developer tools. Keep certificate verification enabled throughout.
 
 ### Optional AI query parsing
 
